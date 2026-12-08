@@ -92,7 +92,7 @@
       "name": "submit_extraction_feedback",
       "group": "Extraction",
       "tier": "paid",
-      "description": "Send verified/corrected field values back: the extraction-quality feedback loop."
+      "description": "Send back the field values you checked, corrected or confirmed: the extraction-quality feedback loop. Fields you leave out are not reviewed."
     },
     {
       "name": "query_documents",
