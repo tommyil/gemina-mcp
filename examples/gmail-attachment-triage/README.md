@@ -62,9 +62,17 @@ Use the same API key on every run: the guard is per key.
 Every reply to a document carries a `search` object: whether the account's documents are being saved for search (so that `query_documents` / `aggregate_documents` can find them later), and what to do if not. The script branches on it:
 
 - `search.has_amounts` is `false` on a document that was only tagged. Where the account can extract, `search.amounts_tool` is the ready call that extracts `invoice_headers` from that document — the script makes that call for invoices and receipts.
-- `search.reason` is `saved` when documents are being saved. Otherwise (`saving_is_off`, `plan_has_no_search`, `user_declined`, `no_credits`) the object carries an `instruction`, the `facts` to tell the user first, and the calls to make on a clear yes or no (`after_yes`, `after_no`).
+- `search.reason` says why, and the script follows it:
 
-Those calls (`start_trial`, `set_search_saving`) change the account, and Gemina's rule is that they are made only after the user's clear answer. Nobody is present when a script runs, so **`triage.py` never calls them**. It prints the question once at the end of the run, with the facts and the call it did not make, for the account owner to decide — in an MCP client, or in the [console](https://console.gemina.co).
+| `search.reason` | What the script does |
+|---|---|
+| `saved` | Nothing: the account's documents are being saved for search. |
+| `saving_is_off` | Reports Gemina's question — whether to turn on saving documents for search — with the `facts` to tell the user first and the ready calls for a clear yes or no (`after_yes`, `after_no`). |
+| `plan_has_no_search` | Reports what Gemina says about it: on a free account that can start the trial, the question about the free trial (`facts`, `after_yes`); otherwise where a plan that includes search can be chosen. |
+| `no_credits` | Reports it: the account does not have enough credits to save further documents. |
+| `user_declined` | Nothing: the account chose not to save documents for search, and is not asked again. |
+
+The ready calls (`start_trial`, `set_search_saving`) change the account, and Gemina's rule is that they are made only after the user's clear answer. Nobody is present when a script runs, so **`triage.py` never calls them**. It prints each question once at the end of the run, with the facts and the call it did not make, for the account owner to decide — in an MCP client, or in the [console](https://console.gemina.co). The reason of every attachment is also in the CSV (`search_reason`).
 
 ## Label mapping
 

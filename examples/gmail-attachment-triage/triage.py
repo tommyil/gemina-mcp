@@ -53,6 +53,10 @@ DEFAULT_LABEL = "FileTag/Other"
 AMOUNT_TYPES = {"invoice", "receipt"}
 # Gemina's limit on external_id.
 EXTERNAL_ID_MAX = 100
+# ``search.reason`` values the script says nothing about. "saved": the account's
+# documents are being saved for search. "user_declined": the account chose not to
+# save them, and is not asked again.
+SILENT_REASONS = {None, "saved", "user_declined"}
 # An extraction that is still running is polled this often, this many times.
 POLL_SECONDS = 3
 POLL_ATTEMPTS = 40
@@ -262,14 +266,18 @@ def field(values: dict, name: str):
 
 
 def note_search(search: dict, questions: dict) -> None:
-    """Keep what Gemina asks about saving documents for search, once per reason.
+    """Follow ``search.reason``: keep what Gemina has for the account owner, once per reason.
 
     Nobody is here to answer, so the script never starts a trial and never turns
     saving on or off: it reports the question at the end of the run.
     """
     reason = search.get("reason")
-    if reason and reason != "saved" and search.get("instruction"):
-        questions.setdefault(reason, search)
+    if reason in SILENT_REASONS or reason in questions:
+        return
+    # saving_is_off, plan_has_no_search: a question (or a statement) for the owner.
+    # no_credits: a statement. Anything else that carries an instruction is reported too.
+    if search.get("instruction"):
+        questions[reason] = search
 
 
 def print_questions(questions: dict) -> None:
