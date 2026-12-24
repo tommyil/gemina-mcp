@@ -86,7 +86,8 @@ jq -r '.tools[].name' glama.json | sort | diff - /tmp/live-tools.txt && echo "to
 ```
 
 Expected: `tool list matches glama.json`. The anonymous mount lists every tool,
-the two that change the account included (`start_trial`, `set_search_saving`).
+the ones that change the account included (`start_trial`, `set_search_saving`,
+`set_own_companies`).
 
 ## 1. Fill in the date and validate the manifests
 

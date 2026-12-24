@@ -77,7 +77,7 @@ In a new chat, click the **hammer icon** (or paperclip, depending on version) ne
 - `tag_file`
 - `tag_url`
 
-The others are the rest of FileTag (`get_filetag_result`), extraction (`extract_document`, `extract_url`, `get_extraction_result`, `add_document_extractions`, `list_extractions`, `get_extraction`, `get_document`, `submit_extraction_feedback`, `resume_tutorial_request` — slots come from the shared `files_create_upload`), which needs the free trial or a paid plan; search and totals (`query_documents`, `aggregate_documents`, `index_document`), which need a plan that includes search; and the account tools (`get_account_status`, `start_trial`, `set_search_saving`) — see the [tool reference](../../README.md#tools).
+The others are the rest of FileTag (`get_filetag_result`), extraction (`extract_document`, `extract_url`, `get_extraction_result`, `add_document_extractions`, `list_extractions`, `get_extraction`, `get_document`, `submit_extraction_feedback`, `resume_tutorial_request` — slots come from the shared `files_create_upload`), which needs the free trial or a paid plan; search and totals (`query_documents`, `aggregate_documents`, `index_document`), which need a plan that includes search; and the account tools (`get_account_status`, `start_trial`, `set_search_saving`, `set_own_companies`) — see the [tool reference](../../README.md#tools).
 
 If you don't see them, see [Troubleshooting](#troubleshooting) below. On the `mcp-remote` fallback path, the first launch may take 10–30 seconds while `npx` downloads `mcp-remote`.
 

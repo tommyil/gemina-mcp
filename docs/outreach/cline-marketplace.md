@@ -22,8 +22,9 @@ with a monthly tag allowance).
     `resume_tutorial_request` (slots come from the shared `files_create_upload`)
   - Search and totals: `query_documents`, `aggregate_documents`,
     `index_document`
-  - Account: `get_account_status`, `start_trial`, `set_search_saving` (the last
-    two change the account and are called only after the user's clear answer)
+  - Account: `get_account_status`, `start_trial`, `set_search_saving`,
+    `set_own_companies` (the last three change the account and are called only
+    after the user's clear answer)
   - plus 2 prompts: `explain_filename_patterns`, `explain_upload_flow`
 - **Credential-free review:** `https://api.gemina.co/api/v1/mcp/public/`
   serves `initialize` / `tools/list` / `prompts/list` anonymously (refuses

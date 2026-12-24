@@ -102,12 +102,12 @@
     {
       "name": "query_documents",
       "group": "Search and totals",
-      "description": "Search the account's documents that were saved for search: structured filters, semantic similarity, or hybrid (best default). Not charged; rate-limited."
+      "description": "Search the account's documents that were saved for search: structured filters, semantic similarity, or hybrid (best default). One hit per document, each with its direction (we_paid, we_were_paid, not_ours, unknown). Filters include direction and buyerTaxId. Not charged; rate-limited."
     },
     {
       "name": "aggregate_documents",
       "group": "Search and totals",
-      "description": "Sums/averages/min/max/counts over the documents saved for search, grouped by vendor, currency, type, month, and more. meta.withoutAmounts says how many matching documents have no amounts and so are in no total."
+      "description": "Sums/averages/min/max/counts over the documents saved for search, grouped by vendor, buyer, currency, type, month, and more. view is spending (default) or all: spending leaves out quotes, orders and statements, credit notes and refunds (not subtracted; reported with their own sums), the receipt of an invoice already counted and, once the account saved its own companies, what the account was paid and other companies' documents. meta.leftOut says what was left out, meta.countedButUncertain what was counted without being known to be spending. Per currency, never converted."
     },
     {
       "name": "index_document",
@@ -117,7 +117,7 @@
     {
       "name": "get_account_status",
       "group": "Account",
-      "description": "Read what the account has: its plan, the credits left, the tags left this month, and whether it is saving documents for search. Changes nothing; not charged."
+      "description": "Read what the account has: its plan, the credits left, the tags left this month, whether it is saving documents for search, and its own companies (own_companies; while none is saved, suggested_companies to ask the user about). Changes nothing; not charged."
     },
     {
       "name": "start_trial",
@@ -128,6 +128,11 @@
       "name": "set_search_saving",
       "group": "Account",
       "description": "Turn saving documents for search on or off for the whole account (enabled, user_answered=true). Called only after the user's clear answer. Not offered to ChatGPT connections."
+    },
+    {
+      "name": "set_own_companies",
+      "group": "Account",
+      "description": "Save which companies are the account's own (companies, user_agreed=true), by which spending totals tell what the account paid from what it was paid. Called only after the user said which companies are theirs. Changes no plan; not charged; offered to every connection."
     }
   ],
   "prompts": [
@@ -173,11 +178,12 @@
       ]
     },
     "Account": {
-      "billing": "get_account_status changes nothing and is not charged. start_trial and set_search_saving change the account and are called only after the user's clear answer; the account owner is emailed when a connected app or an API key makes the change.",
+      "billing": "get_account_status changes nothing and is not charged. start_trial and set_search_saving change the account and are called only after the user's clear answer; the account owner is emailed when a connected app or an API key makes the change. set_own_companies is not charged and changes no plan; it is called only after the user said which companies are theirs.",
       "tools": [
         "get_account_status",
         "start_trial",
-        "set_search_saving"
+        "set_search_saving",
+        "set_own_companies"
       ]
     }
   },

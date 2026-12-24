@@ -7,7 +7,7 @@ Runnable recipes for the Gemina MCP server. Each subdirectory is independent —
 | [`curl-quickstart`](./curl-quickstart) | First successful tag in three minutes | Shell + curl |
 | [`claude-desktop`](./claude-desktop) | Step-by-step setup in Claude Desktop | None (config-only walkthrough) |
 | [`bulk-tag-folder`](./bulk-tag-folder) | Walk a directory and tag every file | Python + `requests` |
-| [`gmail-attachment-triage`](./gmail-attachment-triage) | Pull Gmail attachments, tag them, label by type, extract invoice amounts — a recurring job that never sends a file twice (`external_id`) and reads the `search` object | Python + Google API |
+| [`gmail-attachment-triage`](./gmail-attachment-triage) | Pull Gmail attachments, tag them, label by type, extract invoice amounts — a recurring job that never sends a file twice (`external_id`) and reads the `search` object; then answers “what did we spend?” with a spending total that says what it left out | Python + Google API |
 | [`llamaindex-reader`](./llamaindex-reader) | Custom LlamaIndex reader that enriches each node with Gemina FileTag metadata | Python + LlamaIndex |
 | [`langchain-loader`](./langchain-loader) | Equivalent LangChain document loader | Python + LangChain |
 

@@ -1,7 +1,10 @@
 """Pull Gmail attachments, tag them with Gemina, label by document type, and read invoice amounts.
 
+Then, when asked, answer "what did we spend since <date>?" from what Gemina saved.
+
 Usage:
     python triage.py [--query <gmail-search>] [--dry-run] [--tag-only]
+    python triage.py --spend-since 2026-12-01 [--spend-only]
 
 Prerequisites:
     - GEMINA_API_KEY env var (get a free key at https://console.gemina.co/registration/create-account)
@@ -13,6 +16,7 @@ from __future__ import annotations
 import argparse
 import base64
 import csv
+import datetime
 import hashlib
 import json
 import os
@@ -60,6 +64,18 @@ SILENT_REASONS = {None, "saved", "user_declined"}
 # An extraction that is still running is polled this often, this many times.
 POLL_SECONDS = 3
 POLL_ATTEMPTS = 40
+# ``meta.leftOut`` of a spending total: what each count is, in the order it is read out.
+LEFT_OUT = (
+    ("weWerePaid", "where you were paid (one of your companies is the supplier)"),
+    ("notOurs", "of other companies (neither side is one of your companies)"),
+    ("notSpendingTypes", "that are not a payment (quotes, orders, delivery notes, statements, remittance advices)"),
+)
+# ``meta.countedButUncertain``: documents that ARE in the totals.
+UNCERTAIN = (
+    ("unknownDirection", "whose direction cannot be told (no buyer is named, and the supplier is not yours)"),
+    ("notYetMarked", "not marked with a direction yet"),
+    ("ownCompanyTransfers", "between two of your own companies"),
+)
 
 
 class GeminaRefusal(Exception):
@@ -295,6 +311,193 @@ def print_questions(questions: dict) -> None:
                 )
 
 
+def counted(count: int, one: str, many: str) -> str:
+    return f"{count} {one if count == 1 else many}"
+
+
+def documents(count: int) -> str:
+    return counted(count, "document", "documents")
+
+
+def company_line(company: dict) -> str:
+    """One company as it is shown to the user: its name, its tax number when it has one."""
+    line = company["name"]
+    if company.get("tax_id"):
+        line += f" (tax number {company['tax_id']})"
+    if company.get("documents"):
+        line += f", the buyer on {documents(company['documents'])}"
+    return line
+
+
+def ask_own_companies(suggested: list, api_key: str, interactive: bool) -> None:
+    """Ask the user which companies are theirs, and save only what they answer.
+
+    Gemina's rule: the list is saved only after the user clearly said which
+    companies are theirs. So this saves only an answer typed at a terminal,
+    confirmed with "yes". With nobody there (cron, a pipe) it changes nothing
+    and prints the question for the account owner. The suggestions are guesses.
+    """
+    print(
+        "\nGemina does not know which companies are yours, so it cannot tell what you paid"
+        "\nfrom what you were paid. Which of these are your companies?"
+    )
+    if not suggested:
+        print("  (Gemina has no name to suggest.)")
+    for number, company in enumerate(suggested, start=1):
+        print(f"  {number}. {company_line(company)}")
+    where = (
+        "Save them under Settings > Your companies in https://console.gemina.co, "
+        "or tell your AI app which are yours."
+    )
+    if not interactive:
+        print(f"  Nobody is here to answer, so nothing was saved. {where}")
+        return
+    if not suggested:
+        print(f"  {where}")
+        return
+    answer = input("  Type the numbers of your companies (for example 1,3), or press Enter to skip: ")
+    try:
+        chosen = sorted({int(part) for part in answer.replace(",", " ").split()})
+    except ValueError:
+        chosen = []
+    companies = []
+    for number in chosen:
+        if 1 <= number <= len(suggested):
+            company = {"name": suggested[number - 1]["name"]}
+            if suggested[number - 1].get("tax_id"):
+                company["tax_id"] = suggested[number - 1]["tax_id"]
+            companies.append(company)
+    if not companies:
+        print("  Nothing was saved.")
+        return
+    print("  Save as your companies: " + "; ".join(company_line(company) for company in companies))
+    if input('  Type "yes" to save: ').strip().lower() != "yes":
+        print("  Nothing was saved.")
+        return
+    try:
+        # The user answered, here and now: the one case in which the script changes the account.
+        saved = call_tool("set_own_companies", {"companies": companies, "user_agreed": True}, api_key)
+    except (GeminaRefusal, requests.RequestException) as e:
+        code = getattr(e, "error", "")
+        print(f"  Not saved: {code + ' ' if code else ''}{e}")
+        return
+    print(f"  Saved. {saved.get('totals', '')}")
+    if saved.get("earlier_documents_note"):
+        print(f"  {saved['earlier_documents_note']}")
+
+
+def print_spending(reply: dict, since: str) -> None:
+    """Read a spending total out: the totals, then everything ``meta`` says they leave out."""
+    meta = reply.get("meta") or {}
+    print(f"\nSpent since {since} (the '{meta.get('view', 'spending')}' view):")
+    rows = reply.get("rows") or []
+    if not rows:
+        print("  No document with an amount was counted.")
+    for row in rows:
+        # One row per currency: Gemina never converts or adds currencies together.
+        values = row.get("values") or {}
+        currency = (row.get("group") or {}).get("currency") or "(no currency)"
+        total = values.get("sum_total_amount")
+        amount = "-" if total is None else f"{total:,.2f}"
+        print(f"  {amount} {currency}  ({documents(values.get('count') or 0)})")
+
+    if meta.get("ownCompaniesSaved") is False:
+        print("  No company of yours is saved: documents are counted whichever way the money went.")
+    left_out = meta.get("leftOut") or {}
+    lines = []
+    for key, what in LEFT_OUT:
+        # A key that is absent was not applied, which is not zero.
+        if key in left_out:
+            lines.append(f"{documents(left_out[key])} {what}")
+    credit = left_out.get("creditNotesAndRefunds")
+    if credit:
+        sums = ", ".join(
+            f"{entry['totalAmount']:,.2f} {entry['currency']}"
+            for entry in credit.get("sums") or []
+            if entry.get("totalAmount") is not None
+        )
+        lines.append(
+            counted(credit["count"], "credit note or refund", "credit notes or refunds") + ", not subtracted"
+            + (f" (their own sum: {sums})" if sums else "")
+        )
+    pairs = left_out.get("probablePairs")
+    if pairs:
+        line = (
+            counted(pairs["count"], "receipt", "receipts")
+            + " taken for the payment of an invoice that is counted "
+            f"(same supplier, total and currency, at most {pairs['withinDays']} days apart)"
+        )
+        if pairs.get("moreNotChecked"):
+            line += "; not every invoice and receipt was compared, so some may be counted twice"
+        lines.append(line)
+    lacking = left_out.get("withoutAmounts")
+    if lacking:
+        line = f"{documents(lacking['count'])} with no amounts (most were only tagged)"
+        if "thisConnectionCanExtract" in lacking:
+            line += f"; this API key sent {lacking['thisConnectionCanExtract']} of them and can extract their amounts"
+            # The price is absent when Gemina cannot say it: never read that as 0.
+            if "priceToExtractCredits" in lacking:
+                line += (
+                    f" for {lacking['priceToExtractCredits']} credits"
+                    " (plus the price per saved document while saving for search is on)"
+                )
+            else:
+                line += "; Gemina gives no price for that here"
+        lines.append(line)
+    if lines:
+        print("  Left out of these totals:")
+        for line in lines:
+            print(f"    - {line}")
+    uncertain = meta.get("countedButUncertain") or {}
+    not_sure = [f"{documents(uncertain[key])} {what}" for key, what in UNCERTAIN if uncertain.get(key)]
+    if not_sure:
+        print("  Counted, although not known to be spending:")
+        for line in not_sure:
+            print(f"    - {line}")
+    if meta.get("instruction"):
+        print(f"  Gemina's note for whoever reports these totals: {meta['instruction']}")
+
+
+def spending_question(since: str, api_key: str, interactive: bool) -> None:
+    """Answer "what did we spend since <date>?" from the documents saved for search.
+
+    Before the first spending total, read ``get_account_status``: with no
+    company of its own saved, the account's totals cannot tell spending from
+    income, so the user is asked which companies are theirs first.
+    """
+    try:
+        status = call_tool("get_account_status", {}, api_key)
+    except (GeminaRefusal, requests.RequestException) as e:
+        print(f"\nNo totals: the account could not be read: {e}")
+        return
+    if not status.get("own_companies"):
+        ask_own_companies(status.get("suggested_companies") or [], api_key, interactive)
+    try:
+        # No ``view``: 'spending' is the default. No grouping: Gemina adds the
+        # currency itself, so there is one row per currency.
+        reply = call_tool(
+            "aggregate_documents",
+            {
+                "metrics": [{"op": "sum", "field": "total_amount"}, {"op": "count"}],
+                "filters": {"issueDateFrom": since},
+            },
+            api_key,
+        )
+    except GeminaRefusal as e:
+        # For example DOCUMENT_INTELLIGENCE_NOT_IN_PLAN: the account has no search.
+        # What to do about it (a trial, a plan) is the account owner's to decide.
+        print(f"\nNo totals: {e.error} {e}")
+        return
+    except requests.RequestException as e:
+        print(f"\nNo totals: {e}")
+        return
+    print_spending(reply, since)
+
+
+def iso_date(value: str) -> str:
+    return datetime.date.fromisoformat(value).isoformat()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -313,6 +516,18 @@ def main() -> int:
         help="Only tag: don't run the (charged) invoice_headers extraction.",
     )
     parser.add_argument(
+        "--spend-since",
+        type=iso_date,
+        metavar="YYYY-MM-DD",
+        help='After the run, answer "what did we spend since this date?" from the documents '
+        "Gemina saved for search.",
+    )
+    parser.add_argument(
+        "--spend-only",
+        action="store_true",
+        help="With --spend-since: only answer the question, don't read mail.",
+    )
+    parser.add_argument(
         "--log",
         type=Path,
         default=Path("output") / "triage.csv",
@@ -324,6 +539,11 @@ def main() -> int:
     if not api_key:
         print("error: set GEMINA_API_KEY", file=sys.stderr)
         return 2
+    if args.spend_only:
+        if not args.spend_since:
+            parser.error("--spend-only needs --spend-since")
+        spending_question(args.spend_since, api_key, sys.stdin.isatty())
+        return 0
     if not Path("credentials.json").exists():
         print("error: credentials.json not found (see README)", file=sys.stderr)
         return 2
@@ -429,6 +649,8 @@ def main() -> int:
         f"already_in_gemina={already}  log={args.log}"
     )
     print_questions(questions)
+    if args.spend_since:
+        spending_question(args.spend_since, api_key, sys.stdin.isatty())
     return 0
 
 
