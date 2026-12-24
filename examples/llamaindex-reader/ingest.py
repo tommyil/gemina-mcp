@@ -9,12 +9,14 @@ from gemina_reader import GeminaFileTagReader
 
 
 def main() -> int:
-    if len(sys.argv) < 2:
-        print("Usage: python ingest.py <input_dir>", file=sys.stderr)
+    args = [a for a in sys.argv[1:] if a != "--with-amounts"]
+    if not args:
+        print("Usage: python ingest.py <input_dir> [--with-amounts]", file=sys.stderr)
         return 2
 
-    reader = GeminaFileTagReader()
-    documents = reader.load_data(input_dir=Path(sys.argv[1]))
+    # --with-amounts also extracts invoice_headers from invoices and receipts (charged per page).
+    reader = GeminaFileTagReader(with_amounts="--with-amounts" in sys.argv)
+    documents = reader.load_data(input_dir=Path(args[0]))
 
     print(f"Loaded {len(documents)} document(s).\n")
     for doc in documents:

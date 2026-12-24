@@ -21,6 +21,9 @@ Server contract 2.2.0 (`serverInfo.version`), built and not yet released. `serve
 - **`examples/gmail-attachment-triage` is now a recurring job over the MCP endpoint.** It passes the mail message id plus the attachment name as `external_id` (a hash when longer than 100 characters), tags each attachment, extracts `invoice_headers` from invoices and receipts so the amounts exist, treats `CONFLICT_ERROR` as "already in Gemina", and reads the `search` object: it never calls `start_trial` or `set_search_saving`, and reports the question for the account owner.
 - `server.json`: `version` 2.1.0 → 2.2.0.
 
+### Fixed
+- **The REST examples read the keys the server returns.** `examples/bulk-tag-folder`, `examples/curl-quickstart`, `examples/langchain-loader`, `examples/llamaindex-reader` and `assets/sample-output/invoice.example.json` used snake_case keys and took a supplier and an amount from a tag, which the server does not return. They now use the camelCase reply (`documentId`, `suggestedFilename`, `enrichedFileUrl`, `metadata.documentType`, ...). The curl quickstart tags a URL through `POST /api/v1/files/tag-url` (`POST /api/v1/filetag` takes a file only) and shows the `invoice_headers` extraction that gives a tagged document its supplier and amounts (`POST /api/v1/documents/{documentId}/extractions`). The LangChain loader and the LlamaIndex reader take `with_amounts=True`, which runs that extraction on invoices and receipts and adds `vendorName`, `invoiceNumber`, `invoiceDate`, `totalAmount` and `currency` to the metadata; the default stays tag only.
+
 ## [2.1.0 follow-ups] - 2026-09-09
 
 Recorded under `[Unreleased]` between 2026-09-07 and 2026-09-09 and kept as written. The server already had these changes at contract 2.1.0, and `server.json` was not bumped for them; they are not part of 2.2.0.
