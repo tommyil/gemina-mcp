@@ -27,7 +27,7 @@ the MCP SDK types:
   (add `title: "Gemina"` — allowed by the `Implementation` type).
 - `authentication` (optional): auth requirements and supported schemes, e.g.
   `{ "required": true, "schemes": ["oauth2"], "oauth2": { "resourceMetadata": "https://api.gemina.co/.well-known/oauth-protected-resource/api/v1/mcp" } }` plus a note that `X-API-Key` is accepted as an alternative.
-- `tools` (optional): the 13 `Tool` objects exactly as `tools/list` returns
+- `tools` (optional): the `Tool` objects exactly as `tools/list` returns
   them (name, description, inputSchema, annotations).
 - `resources` (optional): none today (`[]`).
 - `prompts` (optional): the 2 `Prompt` objects from `prompts/list`.
@@ -40,7 +40,7 @@ handler that answers the anonymous `/api/v1/mcp/public/` `tools/list` and
 ## Listing text
 
 - Name: Gemina
-- Summary: Extract, search and tag any document — invoices, receipts, contracts, forms, or your own templates. 13 tools, one sign-in, free FileTag tier, data residency in the EU, US, Israel or Asia.
+- Summary: Extract, search and tag any document — invoices, receipts, contracts, forms, or your own templates. One sign-in, a free monthly tag allowance, data residency in the EU, US, Israel or Asia.
 - Homepage: https://www.gemina.co/product/agents
 - Docs: https://www.gemina.co/docs/mcp
 - Repo: https://github.com/tommyil/gemina-mcp

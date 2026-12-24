@@ -1,6 +1,6 @@
 # Install Gemina (MCP)
 
-> Machine-readable install guide for AI agents. Connect Gemina to any MCP-compatible client — tag, rename, and enrich any PDF or image (FileTag, free tier), run Core-OCR extraction, and search your indexed documents. Free tier: 1,500 FileTag tags/month, no credit card.
+> Machine-readable install guide for AI agents. Connect Gemina to any MCP-compatible client — tag, rename, and enrich any PDF or image (FileTag; uses the monthly tag allowance), run Core-OCR extraction, and search and total the documents your account saved for search. Free tier: 1,500 FileTag tags/month, no credit card.
 
 **Canonical location:** This file is the single source of truth for installing the Gemina MCP server. The website's `/llms.txt` points here. Agents should ingest the raw markdown at:
 
@@ -31,44 +31,82 @@
 | OAuth discovery | `https://api.gemina.co/.well-known/oauth-protected-resource/api/v1/mcp` and `https://api.gemina.co/.well-known/oauth-authorization-server/api/v1/mcp` |
 | Connected apps | Each OAuth-connected app gets its own API key named `<app> (OAuth)`; list and revoke under Console → API Keys → Connected apps (https://console.gemina.co) |
 | Auth header (headless) | `X-API-Key: <your-api-key>` *(or)* `Authorization: Bearer <your-api-key>` |
-| Free tier | 1,500 FileTag tags/month (extraction and document intelligence are paid — see https://www.gemina.co/pricing) |
+| Free tier | 1,500 FileTag tags/month. A free account can only tag files: extraction needs the free trial or a paid plan, and search and totals need a plan that includes search — see https://www.gemina.co/pricing |
 | Rate limit | ~10 calls/second per API key (OAuth-connected apps count against their own key) |
 | File types | PDF, PNG, JPEG, GIF, WebP, HEIC, AVIF — up to 50 MB |
 
 ## 3. Tools exposed
 
-One server, 13 tools in three groups, plus 2 prompts. Anonymous discovery (`tools/list`, `prompts/list`) is served at `https://api.gemina.co/api/v1/mcp/public/`.
+One server, four tool groups, and two prompts. Anonymous discovery (`tools/list`, `prompts/list`) is served at `https://api.gemina.co/api/v1/mcp/public/`.
 
-**FileTag (free tier)**
+Four rules for an agent, before any tool:
 
-- **`files_create_upload`** — Reserve a pre-signed upload slot. Returns `file_id`, a PUT URL, the headers to echo on the PUT (slot expires in 5 minutes), and a `next_tool_call` recipe: `tag_file` by default, `extract_document` when `purpose='extract'`. One slot type — any slot works with either tool.
-- **`tag_file`** — Tag a previously-uploaded file by `file_id`. Returns metadata, six suggested filename patterns, and a short-lived enriched-file URL.
-- **`tag_url`** — Fetch and tag a publicly-accessible HTTPS URL server-side (no private IPs, no redirects, 50 MB cap). Same response shape as `tag_file`.
+1. For money questions later (totals, spend by supplier), extract `invoice_headers`. Tagging alone saves no supplier and no amounts.
+2. A reply to a document you send (not a failed or empty one) has a `search` object: are the account's documents saved for search, and what to do if not. Branch on its `reason`.
+3. Never start a trial or turn saving documents for search on or off without the user's clear answer. Ask in the user's own language: these change the account.
+4. For a recurring job (daily mail invoices), pass your own stable reference as `external_id` (mail: message id plus attachment name). See [`external_id`](#recurring-jobs-external_id) below.
 
-**Extraction (Core-OCR, paid)**
+**FileTag (uses the account's monthly tag allowance)**
 
-- **`extract_document`** — Run extraction on an uploaded slot (from `files_create_upload`) with one or more `extraction_types`: `invoice_headers`, `invoice_line_items`, `custom_template`, `ocr` (runs only on the `praetorian` model), or the legacy `document_details_hebrew` / `document_line_items_hebrew` (praetorian-only, not recommended). Recommended, not enforced: `velox` for headers, `invictus` with thinking for line items.
-- **`get_extraction_result`** — Poll an asynchronous extraction by `meta.correlationId`; returns the result or `IN_PROCESS`.
-- **`list_extractions`** — List past extractions, newest first; filter by `external_id`, `end_user_id`, or date window; paginate with `skip`/`limit`.
-- **`get_extraction`** — Fetch one extraction by id, including the full extracted data.
-- **`get_document`** — Fetch one document by id, including all of its extractions.
-- **`add_document_extractions`** — Run more extraction types on a document Gemina already stores (by document id from `tag_file`, `extract_document`, or `get_document`) — no re-upload; paid per extraction. Serves two workflows. Leave `wait` at its default to hold the call briefly and read the extracted values in the same turn (poll `pollCorrelationId` with `get_extraction_result` if it is still running). Pass `wait=false` to return immediately when you only need the document filed for later search — the extraction still runs to completion, and its outcome is visible afterwards via `get_document` / `list_extractions`. Both modes cost the same. Every structured type (not plain `ocr`) is also submitted for indexing, so the document becomes answerable by `query_documents` / `aggregate_documents` — indexing is opt-in per tenant, plan-gated and best-effort.
+- **`files_create_upload`** — Reserve a pre-signed upload slot for a file you hold. Returns the slot's id (pass it as `file_id`), a PUT URL, the headers to echo on the PUT (slot expires in 5 minutes), and a ready follow-up call: `tag_file` by default, `extract_document` when `purpose='extract'`. One slot type — any slot works with either tool, once.
+- **`tag_file`** — Tag a previously-uploaded file by `file_id`. Returns the file's descriptive properties (title, type, date, description, tags, author, document number, comments, copyright), six suggested filename patterns, a short-lived enriched-file URL, and the document id to pass to `add_document_extractions`. No supplier and no amounts. Optional `external_id`.
+- **`tag_url`** — Fetch and tag a publicly-accessible HTTPS URL server-side (no private IPs, no redirects, 50 MB cap). Same response shape as `tag_file`. Optional `external_id`; left out, the file name at the end of the URL is the reference.
+- **`get_filetag_result`** — Read a finished tag again by document id and renew its download link. Uses no tag allowance and no credits. The document must have been sent by this connection and still be retained.
+
+**Extraction (Core-OCR, charged per page; needs the free trial or a paid plan)**
+
+- **`extract_document`** — Run extraction on an uploaded slot (from `files_create_upload`) with one or more `extraction_types`: `invoice_headers`, `invoice_line_items`, `custom_template`, `ocr` (runs only on the `praetorian` model), or the legacy `document_details_hebrew` / `document_line_items_hebrew` (praetorian-only, not recommended). Recommended, not enforced: `velox` for headers, `invictus` with thinking for line items. Optional `external_id`; `allow_duplicate=true` processes and charges a file again even though its `external_id` was used before.
+- **`extract_url`** — The same extraction for a PDF or image at a public URL. It does not tag the file first. Optional `external_id`.
+- **`get_extraction_result`** — Poll an asynchronous extraction by `meta.correlationId`; returns the result or `IN_PROCESS`. Only requests this connection made can be polled.
+- **`add_document_extractions`** — Run more extraction types on a document Gemina already stores (by document id from `tag_file`, `extract_document`, or `get_document`) — no re-upload; charged like an extraction (per page; the monthly tag allowance does not cover it). The usual order: tag first, then add `invoice_headers` on the same document when the user will ask about money — it is what gives a tagged document its supplier and amounts. Serves two workflows. Leave `wait` at its default to hold the call briefly and read the extracted values in the same turn (poll `pollCorrelationId` with `get_extraction_result` if it is still running). Pass `wait=false` to return immediately when you only need the document filed for later questions — the extraction still runs to completion, and its outcome is visible afterwards via `get_document`. Both modes cost the same. Every structured type (not plain `ocr`) is saved for search when the account is saving documents for search, so the document becomes answerable by `query_documents` / `aggregate_documents`.
+- **`list_extractions`** — List what this connection sent, newest first: one row per successful extraction or tag. Filter by `external_id` (the reference the document was sent with), `end_user_id`, or date window; paginate with `skip`/`limit`. Documents sent through another connection are not listed here; `query_documents` searches the whole account.
+- **`get_extraction`** — Fetch one extraction by id, including the full extracted data. Only extractions of documents this connection sent.
+- **`get_document`** — Fetch one document by id, including all of its extractions. Only documents this connection sent.
 - **`submit_extraction_feedback`** — Submit your review of a completed extraction — the extraction-quality feedback loop. Send every field you checked, corrected or confirmed. Fields you leave out are treated as not reviewed: they are not scored and keep their extracted values. Send `null` for a field that is blank on the document or should be removed. Tables (such as `taxes` or line items) are reviewed as a whole: to review one, send every cell of every row you keep, even cells you didn't change; a populated cell you leave out of a reviewed table is counted as unconfirmed (it lowers strict precision and means the submission is not an exact match; accuracy only counts the fields you sent). For a row you add, build its keys from `meta.validationFeedback.rowMutableTables[].keyTemplate`. This tool accepts only `data`: row deletions and insertions that shift existing rows need the REST endpoint (`PUT /api/v1/documents/extractions/{id}/feedback` with `rowSources`). A table you send no cells for is left as extracted. Use the keys from the extraction's `meta.validationFeedback.validationSchema` (returned by `get_extraction`) unchanged, e.g. `{"label:total_amount|ptr:/total_amount/value": 118.0, "label:vendor_name|ptr:/vendor_name/value": "ACME Ltd"}`. Returns a per-field comparison summary (correct/incorrect/missing counts). Accuracy is the share of the fields you sent that we got right. Each extraction accepts feedback once.
+- **`resume_tutorial_request`** — Only for Gemina's Get started guide: recovers a guided request that was interrupted. Never call it on a normal poll.
 
-**Document Intelligence (paid)**
+**Search and totals (needs a plan that includes search)**
 
-Ask questions and run spend analytics across your whole indexed collection — no re-upload. Documents you tag (FileTag) or run a structured extraction on are submitted for indexing when indexing is enabled; plain `ocr` is not indexed, and indexing can be skipped (no extractable fields, or no indexing credits).
+Ask questions and run spend analytics across every document of the account that was saved for search, whichever connection sent it — no re-upload. A document is saved when it is processed while the account is saving documents for search (the console calls this setting "Document indexing"). A tagged document saves its descriptive properties only: no supplier, no amounts. A structured extraction (`invoice_headers`, `invoice_line_items`, `custom_template`, the legacy Hebrew types) saves the extracted fields. Plain `ocr` text is never saved. A question is not charged; questions are rate-limited. An empty answer does not prove there is no data: the documents may not have been saved for search.
 
-- **`query_documents`** — Search the indexed document collection: `structured` (exact field filters), `semantic` (natural-language similarity), or `hybrid` (keyword + semantic, best default).
-- **`aggregate_documents`** — Sums/averages/min/max/counts over indexed documents, optionally grouped (vendor, currency, document type, month, ...) and filtered like `query_documents`.
-- **`index_document`** — (Re)index one document into the searchable index — after corrections, or to backfill documents processed before indexing was enabled.
+- **`query_documents`** — Search the documents saved for search: `structured` (exact filters over the saved fields), `semantic` (by meaning, over the saved fields and tag properties, not a document's full text), or `hybrid` (keywords and meaning together, best default for a free-text question).
+- **`aggregate_documents`** — Sums/averages/min/max/counts over the documents saved for search, optionally grouped (vendor, buyer, currency, document type, expense type, month, year, ...) and filtered like `query_documents`. Money comes back per currency and is never converted. A total covers only the documents that have amounts (a document that was only tagged has none); a count counts each document once. When you ask for a sum, average, minimum or maximum of an amount, `meta.withoutAmounts` says how many of the matching documents have no amounts and so are in no total, and `meta.withoutAmountsNote` says what to do about them.
+- **`index_document`** — Save one document for search by hand, for a document that was processed while saving was off. Every extraction saved for the first time is charged the price per saved document: ask the user before calling it. It saves nothing while saving is off or the plan has no search.
+
+**Account**
+
+- **`get_account_status`** — Read what the account has: its kind (free, trial, plan or contract) and plan name, when the trial or billing period ends, the credits left, the tags left this month, whether saving documents for search is on, the price per saved document, and the account's `search` object. Changes nothing and is not charged. Read it before a large batch and when a reply says the account does not have enough credits.
+- **`start_trial`** — `start_trial(user_agreed)`. Start the account's free trial. Call it ONLY after the user clearly said yes in this conversation; without `user_agreed=true` nothing is started. Once per account, cannot be undone, no payment card. When the trial includes search it also turns on saving documents for search for the whole account.
+- **`set_search_saving`** — `set_search_saving(enabled, user_answered)`. Turn saving documents for search on or off for the whole account. Call it ONLY after the user clearly answered in this conversation: `enabled=true` on a clear yes, `enabled=false` on a clear no (so the account is not asked again), both with `user_answered=true`. If the answer is unclear, call nothing. On an account without search and on a contract account it changes nothing.
+
+`start_trial` and `set_search_saving` change the account. The `search` object and the refusals give the question to ask and the ready call. When a connected app or an API key makes the change, the account owner is told by email. They are not listed for, and refuse, a connection that may not change the account: today a connected app that signs in from ChatGPT. There the account owner makes these changes in the Gemina console.
 
 **Prompts**
 
 - **`explain_filename_patterns`** — The six filename patterns FileTag returns and how to choose between them.
-- **`explain_upload_flow`** — The three-step upload flow: `files_create_upload` → PUT → `tag_file`.
+- **`explain_upload_flow`** — The three-step upload flow: `files_create_upload` → PUT → `tag_file` or `extract_document`.
 
-All tools are listed for every key; the extraction and document-intelligence groups require a paid plan — see https://www.gemina.co/pricing.
+### The `search` object
+
+Replies of `tag_file`, `tag_url`, `get_filetag_result`, `extract_document`, `extract_url`, `get_extraction_result` and `add_document_extractions` carry a `search` object (a reply whose `status` is failed or empty has none); so do the replies of the three account tools.
+
+- `saved` — `true`, `false`, or `null` when it is not known.
+- `reason` — one of `saved` (the account's documents are being saved), `plan_has_no_search` (the account's plan does not include search), `saving_is_off`, `user_declined` (the account chose not to save: do not ask again), `type_not_saved` (plain `ocr` text is never saved), `no_credits` (not enough credits to save more; `saved` is null), `unknown` (it could not be read; `saved` is null).
+- `instruction` — when there is something to do: what to ask or tell the user, in the user's own language, once per conversation.
+- `facts` — what to tell the user first.
+- `after_yes` / `after_no` — the calls to make on the user's clear yes or clear no. If the answer is unclear, call nothing.
+- `has_amounts` / `note` / `amounts_tool` — on the reply of a document that was only tagged: `has_amounts` is false and, where the account can extract, `amounts_tool` is the ready call that extracts `invoice_headers` from that document (charged).
+
+It is the account's state at the time of the reply, not a record that the document in the reply was saved. A connection that may not change the account gets the plain statement, without `facts`, `after_yes` or `after_no`.
+
+### Recurring jobs: `external_id`
+
+`external_id` (on `tag_file`, `tag_url`, `extract_document`, `extract_url`; at most 100 characters) is your own stable reference for a file — for mail, the message id plus the attachment name. For 30 days after a file is sent under a reference (a server setting; 30 by default), on this connection (one API key, or one connected app's sign-in):
+
+- the same file sent the same way under that reference (tagged again, or sent for the same extraction types) returns the earlier result, not processed and not charged again;
+- anything else under it (a different file, other extraction types, a tag under a reference that was used to extract) is refused with `CONFLICT_ERROR`. A document with that reference is already in Gemina: do not send it again, find it with `list_extractions` (filter `external_id`).
+
+Tagging and extraction share the references: to extract a file that was tagged, use `add_document_extractions` on its document id. Only `extract_document` takes `allow_duplicate=true` (process and charge again). An earlier send that failed on Gemina's side does not count. Left out, nothing guards: every call is processed as new (except `tag_url`, see above).
 
 ## 4. Client-specific install snippets
 
@@ -452,6 +490,8 @@ URL: https://api.gemina.co/api/v1/mcp/
 Add Gemina as a custom MCP app in ChatGPT on the web. Needs Developer mode and a Pro, Plus, Business, Enterprise or Edu account.
 
 > **OAuth only.** ChatGPT cannot send a custom header or an API key to a remote MCP server, so there is no headless lane here — sign in instead, or use Codex CLI if you need a specific key.
+>
+> **No account changes from ChatGPT.** A ChatGPT connection is not offered `start_trial` or `set_search_saving`, and is not offered a trial, a plan or a price: the account owner makes those changes in the Gemina console (https://console.gemina.co).
 
 **Setup steps:**
 
@@ -530,51 +570,65 @@ Then, from your agent, try the end-to-end flow:
 
 ```python
 # 1. Reserve an upload slot
-upload = mcp.call("files_create_upload", filename="invoice.pdf")
+slot = mcp.call("files_create_upload", filename="invoice.pdf",
+                mime_type="application/pdf", size_bytes=len(file_bytes))
 
-# 2. PUT the file to the signed URL
-upload_to(upload.url, file_bytes)
+# 2. PUT the file to the signed URL, echoing the returned headers
+http_put(slot["upload"]["url"], file_bytes, headers=slot["upload"]["headers"])
 
-# 3. Tag it
-result = mcp.call("tag_file", file_id=upload.file_id)
-# → metadata, six filename patterns, enriched-file URL
+# 3. Tag it (the slot's reply also carries this call, ready to make)
+result = mcp.call("tag_file", file_id=slot["fileId"], external_id="your-own-reference")
+# → descriptive properties, six filename patterns, enriched-file URL, a `search` object
 
 # Or, if the file is already at a public HTTPS URL:
 result = mcp.call("tag_url", url="https://example.com/invoice.pdf")
+
+# 4. For questions about money, add the amounts to the same document (charged)
+mcp.call("add_document_extractions", document_id=result["documentId"],
+         extraction_types=["invoice_headers"])
 ```
 
-A successful call returns this JSON envelope:
+A successful `tag_file` call returns this JSON (abridged):
 
 ```json
 {
-  "document_id": "abc-123",
-  "suggested_filename": "2026-02-15_Acme-Corp_Invoice_12345.pdf",
+  "documentId": "…",
+  "suggestedFilename": "2026-02-15_Acme-Corp_invoice_12345.pdf",
   "metadata": {
-    "document_type": "invoice",
-    "vendor": "Acme Corp",
+    "title": "Invoice 12345",
+    "description": "Invoice from Acme Corp for office supplies.",
+    "documentType": "invoice",
     "date": "2026-02-15",
-    "amount": 7200,
-    "currency": "ILS",
-    "document_number": "12345",
-    "title": "Invoice",
-    "tags": ["vendor", "invoice"]
+    "authors": "Acme Corp",
+    "tags": ["office supplies", "invoice"],
+    "documentNumber": "12345"
   },
-  "filename_patterns": {
-    "date_first": "2026-02-15_Invoice_12345.pdf",
-    "type_first": "Invoice_12345_2026-02-15.pdf",
-    "vendor_first": "Acme-Corp_Invoice_2026-02-15.pdf",
-    "date_vendor": "2026-02-15_Acme-Corp.pdf",
-    "vendor_date": "Acme-Corp_2026-02-15.pdf",
-    "compact": "Acme-Corp_Invoice.pdf"
+  "filenamePatterns": {
+    "dateFirst": "2026-02-15_invoice_12345.pdf",
+    "typeFirst": "invoice_12345_2026-02-15.pdf",
+    "vendorFirst": "Acme-Corp_invoice_2026-02-15.pdf",
+    "dateFirstFull": "2026-02-15_Acme-Corp_invoice_12345.pdf",
+    "typeFirstFull": "invoice_Acme-Corp_12345_2026-02-15.pdf",
+    "vendorFirstFull": "Acme-Corp_invoice_12345_2026-02-15.pdf"
   },
-  "enriched_file_url": "https://api.gemina.co/files/tmp_abc123.pdf",
-  "enriched_file_expires_at": "2026-02-15T12:15:00Z"
+  "enrichedFileUrl": "https://storage.googleapis.com/…",
+  "enrichedFileExpiresAt": "2026-02-15T12:15:00Z",
+  "search": {
+    "saved": true,
+    "reason": "saved",
+    "has_amounts": false,
+    "note": "…",
+    "amounts_tool": {
+      "tool": "add_document_extractions",
+      "arguments": { "document_id": "…", "extraction_types": ["invoice_headers"] }
+    }
+  }
 }
 ```
 
 ## 6. REST alternative
 
-If your client doesn't speak MCP, the same API is available via REST. One call, same response shape:
+If your client doesn't speak MCP, tagging is available via REST. One call; the response is the same tag result, without the `search` object, which only MCP replies carry:
 
 ```bash
 curl -X POST https://api.gemina.co/api/v1/filetag \
@@ -599,7 +653,7 @@ The same API key works for both MCP and REST.
 - **OAuth: key revoked** — If the app's key was revoked under Console → API Keys → Connected apps, reconnect the server from the app to get a new one.
 - **OAuth: consent page says the request expired** — Start the sign-in again from the app (not by reloading the consent page).
 - **Client can't connect to MCP** — Verify your client supports **Streamable HTTP** transport (not stdio). The endpoint URL must end with a trailing slash: `/api/v1/mcp/`.
-- **Out of credits** — The free tier resets monthly. Upgrade at https://www.gemina.co/pricing or wait for reset.
+- **Out of tags** — The monthly tag allowance is renewed every month; `get_account_status` shows the tags left and when they are renewed. Upgrade at https://www.gemina.co/pricing or wait for the renewal.
 - **File too large / unsupported type** — Limit is 50 MB. Supported: PDF, PNG, JPEG, GIF, WebP, HEIC, AVIF.
 
 ## 9. Get help

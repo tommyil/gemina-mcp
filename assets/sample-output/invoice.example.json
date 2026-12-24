@@ -1,24 +1,24 @@
 {
-  "document_id": "abc-123",
-  "suggested_filename": "2026-02-15_Acme-Corp_Invoice_12345.pdf",
+  "documentId": "0f3c2a1e-5b7d-4c7e-9a21-6d2f8e4b1c90",
+  "documentExtractionId": "7a9d4e62-1c3b-4f58-8e0a-2b6c9d5f3a17",
+  "suggestedFilename": "2026-02-15_Acme-Corp_invoice_12345.pdf",
   "metadata": {
-    "document_type": "invoice",
-    "vendor": "Acme Corp",
+    "title": "Invoice 12345",
+    "description": "Invoice from Acme Corp for office supplies.",
+    "documentType": "invoice",
     "date": "2026-02-15",
-    "amount": 7200,
-    "currency": "ILS",
-    "document_number": "12345",
-    "title": "Invoice",
-    "tags": ["vendor", "invoice"]
+    "authors": "Acme Corp",
+    "tags": ["office supplies", "invoice"],
+    "documentNumber": "12345"
   },
-  "filename_patterns": {
-    "date_first": "2026-02-15_Invoice_12345.pdf",
-    "type_first": "Invoice_12345_2026-02-15.pdf",
-    "vendor_first": "Acme-Corp_Invoice_2026-02-15.pdf",
-    "date_vendor": "2026-02-15_Acme-Corp.pdf",
-    "vendor_date": "Acme-Corp_2026-02-15.pdf",
-    "compact": "Acme-Corp_Invoice.pdf"
+  "filenamePatterns": {
+    "dateFirst": "2026-02-15_invoice_12345.pdf",
+    "typeFirst": "invoice_12345_2026-02-15.pdf",
+    "vendorFirst": "Acme-Corp_invoice_2026-02-15.pdf",
+    "dateFirstFull": "2026-02-15_Acme-Corp_invoice_12345.pdf",
+    "typeFirstFull": "invoice_Acme-Corp_12345_2026-02-15.pdf",
+    "vendorFirstFull": "Acme-Corp_invoice_12345_2026-02-15.pdf"
   },
-  "enriched_file_url": "https://api.gemina.co/files/tmp_abc123.pdf",
-  "enriched_file_expires_at": "2026-02-15T12:15:00Z"
+  "enrichedFileUrl": "https://storage.googleapis.com/example-bucket/2026-02-15_Acme-Corp_invoice_12345.pdf",
+  "enrichedFileExpiresAt": "2026-02-15T12:15:00Z"
 }

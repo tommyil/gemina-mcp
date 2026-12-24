@@ -9,6 +9,23 @@ Prerequisites on the machine: `mcp-publisher`, `gh` (logged in as `tommyil`),
 root (gitignored; backup in GSM `mcp-registry-ed25519`, project
 `gemina-production`).
 
+> **2.2.0 (prepared 2026-12-24, NOT published):** `server.json` is at 2.2.0 and
+> the CHANGELOG entry is `## [2.2.0] - Unreleased`. Publish only after the API
+> release that carries server contract 2.2.0 is live on prod. Then, in order:
+>
+> 1. §0 anonymous-discovery check: the live tool names match `glama.json`, and
+>    `initialize` on `/api/v1/mcp/public/` reports `serverInfo.version` `2.2.0`.
+> 2. §1 with this release's date:
+>    `sed -i 's/## \[2.2.0\] - Unreleased/## [2.2.0] - '"$(date +%F)"'/' CHANGELOG.md`,
+>    and point the `[2.2.0]` link at the foot of the CHANGELOG at
+>    `compare/v2.0.2...v2.2.0`.
+> 3. §2 and §3: `mcp-publisher publish` reads `./server.json`
+>    (`co.gemina/gemina` 2.2.0); verify with the `/versions/2.2.0` URL.
+>    §4 (the legacy pointer) is not repeated.
+> 4. §5 with `v2.2.0`: tag, push, GitHub Release from the CHANGELOG entry.
+> 5. Refresh the directory listings from `docs/outreach/listing-copy.md` and ask
+>    Glama for a re-scan (§7).
+
 ## 0. Pre-flight: everything the manifests point at must be live
 
 > **2.0.0 (2026-08-27):** the website branch had not shipped, so the manifests
@@ -61,10 +78,13 @@ Anonymous discovery still answers:
 ```bash
 curl -s -X POST https://api.gemina.co/api/v1/mcp/public/ \
   -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' | grep -o '"name":"[a-z_]*"' | wc -l
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' \
+  | jq -r '.result.tools[].name' | sort > /tmp/live-tools.txt
+jq -r '.tools[].name' glama.json | sort | diff - /tmp/live-tools.txt && echo "tool list matches glama.json"
 ```
 
-Expected: `13`.
+Expected: `tool list matches glama.json`. The anonymous mount lists every tool,
+the two that change the account included (`start_trial`, `set_search_saving`).
 
 ## 1. Fill in the date and validate the manifests
 
@@ -156,9 +176,9 @@ curl -s -X PATCH "https://registry.modelcontextprotocol.io/v0.1/servers/co.gemin
 ## 5. Tag and GitHub Release
 
 ```bash
-git tag -a v2.0.0 -m "gemina-mcp 2.0.0: co.gemina/gemina, OAuth-first, 13 tools"
+git tag -a v2.0.0 -m "gemina-mcp 2.0.0: co.gemina/gemina, OAuth-first"
 git push origin main --tags
-gh release create v2.0.0 --title "v2.0.0: Gemina (co.gemina/gemina), OAuth 2.1, 13 tools" \
+gh release create v2.0.0 --title "v2.0.0: Gemina (co.gemina/gemina), OAuth 2.1" \
   --notes-file <(awk '/^## \[2.0.0\]/{f=1;next} /^## \[/{f=0} f' CHANGELOG.md)
 gh release view v2.0.0 --json tagName,url -q '"\(.tagName) \(.url)"'
 ```
@@ -167,7 +187,7 @@ gh release view v2.0.0 --json tagName,url -q '"\(.tagName) \(.url)"'
 
 ```bash
 gh repo edit tommyil/gemina-mcp \
-  --description "Gemina MCP server: invoice OCR, document extraction, document search, and free FileTag tagging for AI agents. OAuth 2.1 or API key. Works with Claude, Cursor, VS Code, Cline, Windsurf, Codex, OpenClaw, Hermes." \
+  --description "Gemina MCP server: invoice OCR, document extraction, document search, and FileTag tagging (free monthly allowance) for AI agents. OAuth 2.1 or API key. Works with Claude, Cursor, VS Code, Cline, Windsurf, Codex, OpenClaw, Hermes." \
   --homepage "https://www.gemina.co/product/agents" \
   --remove-topic vector-store-metadata --remove-topic rag-ingestion --remove-topic pdf-processing \
   --add-topic oauth --add-topic document-extraction --add-topic document-search

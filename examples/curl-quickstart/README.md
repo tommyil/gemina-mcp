@@ -1,6 +1,6 @@
 # curl-quickstart
 
-**Goal:** make your first successful Gemina call (FileTag, free tier) in under three minutes, no MCP client needed.
+**Goal:** make your first successful Gemina call (a FileTag tag, from the free tier's monthly tag allowance) in under three minutes, no MCP client needed.
 
 ## Prerequisites
 
