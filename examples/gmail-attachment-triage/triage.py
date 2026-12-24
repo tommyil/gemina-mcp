@@ -1,7 +1,7 @@
-"""Pull Gmail attachments, tag them with Gemina FileTag, and label by document type.
+"""Pull Gmail attachments, tag them with Gemina, label by document type, and read invoice amounts.
 
 Usage:
-    python triage.py [--query <gmail-search>] [--dry-run]
+    python triage.py [--query <gmail-search>] [--dry-run] [--tag-only]
 
 Prerequisites:
     - GEMINA_API_KEY env var (get a free key at https://console.gemina.co/registration/create-account)
@@ -13,8 +13,11 @@ from __future__ import annotations
 import argparse
 import base64
 import csv
+import hashlib
+import json
 import os
 import sys
+import time
 from pathlib import Path
 
 import requests
@@ -27,7 +30,7 @@ SCOPES = [
     "https://www.googleapis.com/auth/gmail.readonly",
     "https://www.googleapis.com/auth/gmail.modify",
 ]
-TAG_ENDPOINT = "https://api.gemina.co/api/v1/filetag"
+MCP_ENDPOINT = "https://api.gemina.co/api/v1/mcp/"
 SUPPORTED_MIME = {
     "application/pdf",
     "image/png",
@@ -45,6 +48,23 @@ LABEL_MAP = {
     "purchase_order": "FileTag/POs",
 }
 DEFAULT_LABEL = "FileTag/Other"
+# Document types whose amounts are read with an invoice_headers extraction.
+# A tag alone holds no supplier and no amounts.
+AMOUNT_TYPES = {"invoice", "receipt"}
+# Gemina's limit on external_id.
+EXTERNAL_ID_MAX = 100
+# An extraction that is still running is polled this often, this many times.
+POLL_SECONDS = 3
+POLL_ATTEMPTS = 40
+
+
+class GeminaRefusal(Exception):
+    """A tool call Gemina refused. ``error`` is the code (e.g. CONFLICT_ERROR)."""
+
+    def __init__(self, payload: dict):
+        self.payload = payload
+        self.error = payload.get("error", "")
+        super().__init__(payload.get("message") or "Tool call failed.")
 
 
 def gmail_service():
@@ -137,15 +157,134 @@ def fetch_attachment(service, message_id: str, attachment_id: str) -> bytes:
     return base64.urlsafe_b64decode(blob["data"])
 
 
-def tag_bytes(filename: str, content: bytes, api_key: str) -> dict:
+def external_id(message_id: str, filename: str) -> str:
+    """The stable reference of one attachment: the message id plus the attachment name.
+
+    The same on every run, so an attachment that was already sent is not
+    processed or charged again. A short hash stands in when the two together
+    are longer than Gemina's limit.
+    """
+    reference = f"{message_id}:{filename}"
+    if len(reference) <= EXTERNAL_ID_MAX:
+        return reference
+    return "sha256:" + hashlib.sha256(reference.encode("utf-8")).hexdigest()
+
+
+def call_tool(name: str, arguments: dict, api_key: str) -> dict:
+    """Call one Gemina MCP tool and return its reply. Raises GeminaRefusal when refused."""
     response = requests.post(
-        TAG_ENDPOINT,
-        headers={"X-API-Key": api_key},
-        files={"file": (filename, content)},
-        timeout=120,
+        MCP_ENDPOINT,
+        headers={
+            "X-API-Key": api_key,
+            "Content-Type": "application/json",
+            "Accept": "application/json, text/event-stream",
+        },
+        json={
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": name, "arguments": arguments},
+        },
+        timeout=180,
     )
     response.raise_for_status()
-    return response.json()
+    body = response.json()
+    if "error" in body:
+        raise GeminaRefusal({"error": "PROTOCOL_ERROR", "message": body["error"].get("message")})
+    result = body["result"]
+    payload = result.get("structuredContent")
+    if payload is None:
+        text = result["content"][0]["text"] if result.get("content") else ""
+        try:
+            payload = json.loads(text)
+        except ValueError:
+            payload = {"message": text}
+    if result.get("isError"):
+        raise GeminaRefusal(payload)
+    return payload
+
+
+def tag_bytes(filename: str, mime: str, content: bytes, reference: str, api_key: str) -> dict:
+    """Upload one attachment and tag it under its reference."""
+    slot = call_tool(
+        "files_create_upload",
+        {
+            "filename": filename,
+            "mime_type": mime,
+            "size_bytes": len(content),
+            "sha256": hashlib.sha256(content).hexdigest(),
+        },
+        api_key,
+    )
+    upload = slot["upload"]
+    requests.put(upload["url"], data=content, headers=upload["headers"], timeout=120).raise_for_status()
+    # The slot's reply carries the ready follow-up call (tag_file with the slot's id).
+    follow_up = slot["nextToolCall"]
+    return call_tool(follow_up["tool"], {**follow_up["arguments"], "external_id": reference}, api_key)
+
+
+def read_amounts(document_id: str, search: dict, api_key: str) -> tuple[dict, dict]:
+    """Return (invoice_headers values, the latest ``search`` object) for a tagged document.
+
+    ``search.has_amounts`` is false on a document that was only tagged. Where the
+    account can extract, ``search.amounts_tool`` is the ready call that extracts
+    invoice_headers from it (charged). A document that already holds its amounts
+    (a re-run) is only read back.
+    """
+    if search.get("has_amounts") is False:
+        ready_call = search.get("amounts_tool")
+        if not ready_call:
+            # The account cannot extract: ``search.reason`` says what to ask the owner.
+            return {}, search
+        document = call_tool(ready_call["tool"], ready_call["arguments"], api_key)
+        correlation_id = document.get("pollCorrelationId")
+        for _ in range(POLL_ATTEMPTS):
+            if document.get("status") not in ("pending", "in_process") or not correlation_id:
+                break
+            time.sleep(POLL_SECONDS)
+            document = call_tool("get_extraction_result", {"correlation_id": correlation_id}, api_key)
+        search = document.get("search") or search
+    else:
+        document = call_tool("get_document", {"document_id": document_id}, api_key)
+    for extraction in (document.get("data") or {}).get("extractions") or []:
+        if (
+            extraction.get("meta", {}).get("extractionType") == "invoice_headers"
+            and extraction.get("status") == "success"
+        ):
+            return extraction.get("values") or {}, search
+    return {}, search
+
+
+def field(values: dict, name: str):
+    """One extracted field's value, or '' when the document does not have it."""
+    value = (values.get(name) or {}).get("value")
+    return "" if value is None else value
+
+
+def note_search(search: dict, questions: dict) -> None:
+    """Keep what Gemina asks about saving documents for search, once per reason.
+
+    Nobody is here to answer, so the script never starts a trial and never turns
+    saving on or off: it reports the question at the end of the run.
+    """
+    reason = search.get("reason")
+    if reason and reason != "saved" and search.get("instruction"):
+        questions.setdefault(reason, search)
+
+
+def print_questions(questions: dict) -> None:
+    for reason, search in questions.items():
+        print(f"\nGemina, for the account owner (search.reason = {reason}):")
+        print(f"  {search['instruction']}")
+        if search.get("facts"):
+            print(f"  facts: {json.dumps(search['facts'])}")
+        for answer in ("after_yes", "after_no"):
+            ready_call = search.get(answer)
+            if ready_call:
+                print(
+                    f"  {answer}: {ready_call['tool']} {json.dumps(ready_call['arguments'])}"
+                    "  (not called: it needs the account owner's answer)"
+                )
 
 
 def main() -> int:
@@ -158,7 +297,12 @@ def main() -> int:
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Tag attachments but don't apply Gmail labels.",
+        help="Tag attachments and read amounts but don't apply Gmail labels.",
+    )
+    parser.add_argument(
+        "--tag-only",
+        action="store_true",
+        help="Only tag: don't run the (charged) invoice_headers extraction.",
     )
     parser.add_argument(
         "--log",
@@ -180,28 +324,69 @@ def main() -> int:
     args.log.parent.mkdir(parents=True, exist_ok=True)
 
     label_cache: dict = {}
+    questions: dict = {}
     seen = 0
     tagged = 0
+    with_amounts = 0
+    already = 0
 
     with args.log.open("w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         writer.writerow(
-            ["message_id", "sender", "filename", "document_type", "vendor", "date", "amount", "applied_label"]
+            [
+                "message_id",
+                "sender",
+                "filename",
+                "external_id",
+                "document_type",
+                "vendor",
+                "date",
+                "amount",
+                "currency",
+                "search_reason",
+                "applied_label",
+            ]
         )
 
-        for message_id, sender, att_id, filename, _mime in iter_attachments(
+        for message_id, sender, att_id, filename, mime in iter_attachments(
             service, args.query
         ):
             seen += 1
             content = fetch_attachment(service, message_id, att_id)
+            reference = external_id(message_id, filename)
             try:
-                result = tag_bytes(filename, content, api_key)
-            except requests.HTTPError as e:
+                result = tag_bytes(filename, mime, content, reference, api_key)
+            except GeminaRefusal as e:
+                if e.error == "CONFLICT_ERROR":
+                    # A document was already sent under this reference: it is in
+                    # Gemina. Don't send it again; list_extractions finds it by
+                    # external_id.
+                    already += 1
+                    writer.writerow(
+                        [message_id, sender, filename, reference, "", "", "", "", "", "", "(already in Gemina)"]
+                    )
+                    print(f"  have {filename}: already in Gemina (external_id {reference})")
+                else:
+                    print(f"  FAIL {filename}: {e.error} {e}", file=sys.stderr)
+                continue
+            except requests.RequestException as e:
                 print(f"  FAIL {filename}: {e}", file=sys.stderr)
                 continue
 
             metadata = result.get("metadata", {})
-            doc_type = metadata.get("document_type", "")
+            doc_type = (metadata.get("documentType") or "").strip().lower().replace(" ", "_")
+            search = result.get("search") or {}
+
+            values: dict = {}
+            if doc_type in AMOUNT_TYPES and not args.tag_only:
+                try:
+                    values, search = read_amounts(result["documentId"], search, api_key)
+                except (GeminaRefusal, requests.RequestException) as e:
+                    print(f"  WARN {filename}: amounts not read: {e}", file=sys.stderr)
+                if values:
+                    with_amounts += 1
+            note_search(search, questions)
+
             label_name = LABEL_MAP.get(doc_type, DEFAULT_LABEL)
             applied = label_name if not args.dry_run else f"(dry-run) {label_name}"
 
@@ -218,17 +403,24 @@ def main() -> int:
                     message_id,
                     sender,
                     filename,
+                    reference,
                     doc_type,
-                    metadata.get("vendor", ""),
-                    metadata.get("date", ""),
-                    metadata.get("amount", ""),
+                    field(values, "vendorName"),
+                    metadata.get("date") or "",
+                    field(values, "totalAmount"),
+                    field(values, "currency"),
+                    search.get("reason", ""),
                     applied,
                 ]
             )
             tagged += 1
             print(f"  ok   {filename} → {doc_type or '?'} → {applied}")
 
-    print(f"\nDone. seen={seen} tagged={tagged}  log={args.log}")
+    print(
+        f"\nDone. seen={seen} tagged={tagged} with_amounts={with_amounts} "
+        f"already_in_gemina={already}  log={args.log}"
+    )
+    print_questions(questions)
     return 0
 
 
