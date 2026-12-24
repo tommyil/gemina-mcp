@@ -87,35 +87,47 @@ The ready calls (`start_trial`, `set_search_saving`) change the account, and Gem
 `--spend-since YYYY-MM-DD` asks Gemina for the total spent since that date, over the documents the account saved for search (whichever connection sent them). It needs a plan that includes search; a question is not charged. Three calls, in this order:
 
 1. **`get_account_status`** — reads the account, and changes nothing. Its `own_companies` is the list of companies saved as the account's own. Without it Gemina cannot tell what you paid from what you were paid.
-2. **If `own_companies` is empty, the script asks you.** It prints Gemina's `suggested_companies` (the company of the account's profile and the buyers your saved documents name most often — each is a guess) and asks which are yours. It calls `set_own_companies(companies, user_agreed=true)` **only** when you typed the numbers at a terminal and then typed `yes`. Any other answer saves nothing. When nobody is at the terminal (cron, a pipe), it changes nothing and prints the question for the account owner, who can save the list under **Settings → Your companies** in the [console](https://console.gemina.co). A list that is already saved is never asked about or replaced.
+2. **If `own_companies` is empty, the script asks you.** It prints Gemina's `suggested_companies` (the company of the account's profile and the buyers your saved documents name most often — each is a guess) and asks which are yours; when Gemina has none to suggest (a new account), it asks for each company's name and tax number. It calls `set_own_companies(companies, user_agreed=true)` **only** when you typed the answer at a terminal and then typed `yes`. Any other answer saves nothing. When nobody is at the terminal (cron, a pipe), it changes nothing and prints the question for the account owner, who can save the list under **Settings → Your companies** in the [console](https://console.gemina.co). A list that is already saved is never asked about or replaced.
 3. **`aggregate_documents`** — a sum of `total_amount` and a count, filtered by `issueDateFrom`. The script sends no `view`: `spending` is the default. It sends no grouping either: Gemina adds the currency itself, so there is one row per currency. Totals are never converted or added across currencies. The date is the one printed on the document, not the day it was mailed: a document whose date was not read is in no dated total, and a document that was not saved for search is in no total at all.
 
 Then it reads the reply's `meta` out, because a spending total is only as good as what you know it leaves out:
 
 | In `meta` | What the script prints |
 |---|---|
+| `ownCompaniesMarking` | Printed first, before any number, unless it is `done`: the total is headed **NOT FINAL**. Right after your companies are saved, Gemina marks the documents saved earlier in the background (`in_progress`); until that is done the totals follow the earlier list and may still count what you were paid and other companies' documents. Ask again in a few minutes. `not_done` means the marking was not completed: saving the same list once more starts it again, which the script never does by itself. |
 | `ownCompaniesSaved: false` | No company of yours is saved, so documents are counted whichever way the money went. |
+| `rulesApplied` | Which of the view's rules the totals are by: `direction`, `type`, `pairing`. A rule that is missing was not applied. |
 | `leftOut.weWerePaid`, `leftOut.notOurs` | Documents where you were paid, and documents of other companies. Absent (not zero) while no company is saved. |
 | `leftOut.notSpendingTypes` | Documents that are not a payment: quotes, orders, delivery notes, statements, remittance advices. |
 | `leftOut.creditNotesAndRefunds` | Credit notes and refunds. They are **not subtracted**: their own sum per currency is printed beside the count. |
-| `leftOut.probablePairs` | Receipts taken for the payment of an invoice that is counted (same supplier, total and currency, at most 7 days apart), so the two are counted once. |
+| `leftOut.probablePairs` | Receipts taken for the payment of an invoice that is counted (same supplier, total and currency, at most 7 days apart), so the two are counted once. Receipts whose invoice is dated before `--spend-since` (`invoiceOutsidePeriod`) are printed on a line of their own: that invoice is not in these totals. When not every invoice and receipt was compared (`moreNotChecked`), the script says so and why (`notCheckedBecause`). |
 | `leftOut.withoutAmounts` | Documents with no amounts (most were only tagged), how many of them this API key sent and can extract, and what that would cost in credits. A price that is absent is printed as “no price”, never as 0. The script does not run that extraction: it is charged, so it is yours to decide. |
-| `countedButUncertain` | Documents that **are** in the totals although they are not known to be spending: a direction that cannot be told (no buyer is named, and the supplier is not yours), a document not marked yet, a document between two of your own companies. |
+| `countedButUncertain` | Documents that **are** in the totals although they are not known to be spending: a direction that cannot be told (no buyer is printed, and the supplier is not yours), a document not marked yet, a document between two of your own companies. |
 | `instruction` | Gemina's own sentence for whoever reports the totals. |
 
 ```text
 Spent since 2026-12-18 (the 'spending' view):
   1,930.50 EUR  (7 documents)
   836.19 USD  (2 documents)
+  Rules these totals are by: direction, type, pairing.
   Left out of these totals:
     - 4 documents where you were paid (one of your companies is the supplier)
-    - 1 document of other companies (neither side is one of your companies)
+    - 1 document of other companies (addressed to another company, by a supplier that is not yours)
     - 2 documents that are not a payment (quotes, orders, delivery notes, statements, remittance advices)
     - 1 credit note or refund, not subtracted (their own sum: 120.00 USD)
     - 1 receipt taken for the payment of an invoice that is counted (same supplier, total and currency, at most 7 days apart)
     - 3 documents with no amounts (most were only tagged); this API key sent 3 of them and can extract their amounts for 6 credits (plus the price per saved document while saving for search is on)
   Counted, although not known to be spending:
-    - 2 documents whose direction cannot be told (no buyer is named, and the supplier is not yours)
+    - 2 documents whose direction cannot be told (no buyer is printed, and the supplier is not yours)
+```
+
+Asked right after your companies were saved, the same total is headed differently:
+
+```text
+Spent since 2026-12-18 (the 'spending' view), NOT FINAL:
+  Gemina is still marking your saved documents by your companies, so these totals may still count what you were paid and other companies' documents. Ask again in a few minutes.
+  1,930.50 EUR  (7 documents)
+  …
 ```
 
 (The numbers above are made up.) To count every document instead, an agent calls `aggregate_documents` with `view: "all"`; to count receipts beside their invoices, with `pair_receipts: false`. On an account without search the call is refused with `DOCUMENT_INTELLIGENCE_NOT_IN_PLAN`: the script prints the refusal and does not start a trial.

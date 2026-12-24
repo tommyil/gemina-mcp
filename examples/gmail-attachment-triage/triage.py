@@ -67,15 +67,39 @@ POLL_ATTEMPTS = 40
 # ``meta.leftOut`` of a spending total: what each count is, in the order it is read out.
 LEFT_OUT = (
     ("weWerePaid", "where you were paid (one of your companies is the supplier)"),
-    ("notOurs", "of other companies (neither side is one of your companies)"),
+    ("notOurs", "of other companies (addressed to another company, by a supplier that is not yours)"),
     ("notSpendingTypes", "that are not a payment (quotes, orders, delivery notes, statements, remittance advices)"),
 )
 # ``meta.countedButUncertain``: documents that ARE in the totals.
 UNCERTAIN = (
-    ("unknownDirection", "whose direction cannot be told (no buyer is named, and the supplier is not yours)"),
+    ("unknownDirection", "whose direction cannot be told (no buyer is printed, and the supplier is not yours)"),
     ("notYetMarked", "not marked with a direction yet"),
     ("ownCompanyTransfers", "between two of your own companies"),
 )
+# ``meta.ownCompaniesMarking``: after the list of your companies is saved,
+# Gemina marks the documents saved earlier in the background. Until that is
+# 'done' a spending total still follows the earlier list, so it is not final.
+NOT_FINAL = {
+    "in_progress": (
+        "Gemina is still marking your saved documents by your companies, so these totals may "
+        "still count what you were paid and other companies' documents. Ask again in a few minutes."
+    ),
+    "not_done": (
+        "Marking your saved documents by your companies was not completed, so these totals may "
+        "count what you were paid and other companies' documents. Saving the same list once more "
+        "(Settings > Your companies in https://console.gemina.co, or your AI app) starts it again."
+    ),
+    None: (
+        "Gemina could not tell whether your saved documents are all marked by your companies "
+        "yet, so these totals may still count what you were paid and other companies' documents."
+    ),
+}
+# ``meta.leftOut.probablePairs.notCheckedBecause``: why not every pair was compared.
+PAIRS_NOT_CHECKED = {
+    "too_many_candidates": "there are more possible pairs than one request compares (the oldest were not compared)",
+    "too_many_of_one_amount": "too many documents of one amount lie close together to tell apart",
+}
+MOST_COMPANIES = 20  # the most companies an account saves
 
 
 class GeminaRefusal(Exception):
@@ -339,10 +363,11 @@ def ask_own_companies(suggested: list, api_key: str, interactive: bool) -> None:
     """
     print(
         "\nGemina does not know which companies are yours, so it cannot tell what you paid"
-        "\nfrom what you were paid. Which of these are your companies?"
+        "\nfrom what you were paid. "
+        + ("Which of these are your companies?" if suggested else "Which companies are yours?")
     )
     if not suggested:
-        print("  (Gemina has no name to suggest.)")
+        print("  (Gemina has no name to suggest: it asks for each company's name and tax number.)")
     for number, company in enumerate(suggested, start=1):
         print(f"  {number}. {company_line(company)}")
     where = (
@@ -352,21 +377,30 @@ def ask_own_companies(suggested: list, api_key: str, interactive: bool) -> None:
     if not interactive:
         print(f"  Nobody is here to answer, so nothing was saved. {where}")
         return
-    if not suggested:
-        print(f"  {where}")
-        return
-    answer = input("  Type the numbers of your companies (for example 1,3), or press Enter to skip: ")
-    try:
-        chosen = sorted({int(part) for part in answer.replace(",", " ").split()})
-    except ValueError:
-        chosen = []
     companies = []
-    for number in chosen:
-        if 1 <= number <= len(suggested):
-            company = {"name": suggested[number - 1]["name"]}
-            if suggested[number - 1].get("tax_id"):
-                company["tax_id"] = suggested[number - 1]["tax_id"]
+    if not suggested:
+        # Nothing to pick from (a new account): ask for each company's name and tax number.
+        while len(companies) < MOST_COMPANIES:
+            name = input("  The name of a company of yours, or press Enter when there is no other: ").strip()
+            if not name:
+                break
+            company = {"name": name}
+            tax_id = input("  Its tax number, or press Enter if it has none: ").strip()
+            if tax_id:
+                company["tax_id"] = tax_id
             companies.append(company)
+    else:
+        answer = input("  Type the numbers of your companies (for example 1,3), or press Enter to skip: ")
+        try:
+            chosen = sorted({int(part) for part in answer.replace(",", " ").split()})
+        except ValueError:
+            chosen = []
+        for number in chosen:
+            if 1 <= number <= len(suggested):
+                company = {"name": suggested[number - 1]["name"]}
+                if suggested[number - 1].get("tax_id"):
+                    company["tax_id"] = suggested[number - 1]["tax_id"]
+                companies.append(company)
     if not companies:
         print("  Nothing was saved.")
         return
@@ -389,7 +423,13 @@ def ask_own_companies(suggested: list, api_key: str, interactive: bool) -> None:
 def print_spending(reply: dict, since: str) -> None:
     """Read a spending total out: the totals, then everything ``meta`` says they leave out."""
     meta = reply.get("meta") or {}
-    print(f"\nSpent since {since} (the '{meta.get('view', 'spending')}' view):")
+    # Companies are saved, and Gemina does not say that every saved document is
+    # marked by them yet: the totals may still hold income. Say so before the numbers.
+    not_final = meta.get("ownCompaniesSaved") is True and meta.get("ownCompaniesMarking") != "done"
+    title = f"Spent since {since} (the '{meta.get('view', 'spending')}' view)"
+    print(f"\n{title}, NOT FINAL:" if not_final else f"\n{title}:")
+    if not_final:
+        print(f"  {NOT_FINAL.get(meta.get('ownCompaniesMarking'), NOT_FINAL[None])}")
     rows = reply.get("rows") or []
     if not rows:
         print("  No document with an amount was counted.")
@@ -403,6 +443,9 @@ def print_spending(reply: dict, since: str) -> None:
 
     if meta.get("ownCompaniesSaved") is False:
         print("  No company of yours is saved: documents are counted whichever way the money went.")
+    if "rulesApplied" in meta:
+        # Of 'direction', 'type' and 'pairing': a rule that is missing was not applied.
+        print(f"  Rules these totals are by: {', '.join(meta['rulesApplied']) or 'none'}.")
     left_out = meta.get("leftOut") or {}
     lines = []
     for key, what in LEFT_OUT:
@@ -421,15 +464,29 @@ def print_spending(reply: dict, since: str) -> None:
             + (f" (their own sum: {sums})" if sums else "")
         )
     pairs = left_out.get("probablePairs")
+    not_compared = ""
     if pairs:
-        line = (
-            counted(pairs["count"], "receipt", "receipts")
-            + " taken for the payment of an invoice that is counted "
-            f"(same supplier, total and currency, at most {pairs['withinDays']} days apart)"
-        )
+        # A receipt left out for an invoice dated before the dates asked for:
+        # that invoice is in the totals of its own date, not in these.
+        outside = pairs.get("invoiceOutsidePeriod") or 0
+        nearby = f"(same supplier, total and currency, at most {pairs['withinDays']} days apart)"
+        if pairs["count"] - outside:
+            lines.append(
+                counted(pairs["count"] - outside, "receipt", "receipts")
+                + f" taken for the payment of an invoice that is counted {nearby}"
+            )
+        if outside:
+            lines.append(
+                counted(outside, "receipt", "receipts")
+                + " taken for the payment of an invoice dated outside the dates asked for, "
+                f"which is not in these totals {nearby}"
+            )
         if pairs.get("moreNotChecked"):
-            line += "; not every invoice and receipt was compared, so some may be counted twice"
-        lines.append(line)
+            causes = [PAIRS_NOT_CHECKED.get(cause, cause) for cause in pairs.get("notCheckedBecause") or []]
+            not_compared = (
+                "Not every invoice and receipt was compared, so a receipt may still be counted beside its invoice"
+                + (f": {'; '.join(causes)}." if causes else ".")
+            )
     lacking = left_out.get("withoutAmounts")
     if lacking:
         line = f"{documents(lacking['count'])} with no amounts (most were only tagged)"
@@ -448,6 +505,8 @@ def print_spending(reply: dict, since: str) -> None:
         print("  Left out of these totals:")
         for line in lines:
             print(f"    - {line}")
+    if not_compared:
+        print(f"  {not_compared}")
     uncertain = meta.get("countedButUncertain") or {}
     not_sure = [f"{documents(uncertain[key])} {what}" for key, what in UNCERTAIN if uncertain.get(key)]
     if not_sure:

@@ -107,7 +107,7 @@
     {
       "name": "aggregate_documents",
       "group": "Search and totals",
-      "description": "Sums/averages/min/max/counts over the documents saved for search, grouped by vendor, buyer, currency, type, month, and more. view is spending (default) or all: spending leaves out quotes, orders and statements, credit notes and refunds (not subtracted; reported with their own sums), the receipt of an invoice already counted and, once the account saved its own companies, what the account was paid and other companies' documents. meta.leftOut says what was left out, meta.countedButUncertain what was counted without being known to be spending. Per currency, never converted."
+      "description": "Sums/averages/min/max/counts over the documents saved for search, grouped by vendor, buyer, currency, type, month, and more. view is spending (default) or all: spending leaves out quotes, orders and statements, credit notes and refunds (not subtracted; reported with their own sums), the receipt of an invoice the request asks for and, once the account saved its own companies, what the account was paid and other companies' documents. meta.leftOut says what was left out, meta.countedButUncertain what was counted without being known to be spending, and meta.ownCompaniesMarking whether the documents saved before the companies were saved are all marked by them yet (until it is done a total may still count what the account was paid). Per currency, never converted."
     },
     {
       "name": "index_document",
