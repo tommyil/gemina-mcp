@@ -22,7 +22,9 @@ root (gitignored; backup in GSM `mcp-registry-ed25519`, project
 > 3. §2 and §3: `mcp-publisher publish` reads `./server.json`
 >    (`co.gemina/gemina` 2.2.0); verify with the `/versions/2.2.0` URL.
 >    §4 (the legacy pointer) is not repeated.
-> 4. §5 with `v2.2.0`: tag, push, GitHub Release from the CHANGELOG entry.
+> 4. §5 with `v2.2.0`: tag, push, GitHub Release from the CHANGELOG entry. The
+>    commands in §5 are the 2.0.0 record, kept as they were run; write the
+>    2.2.0 tag message and release title without a count of the tools.
 > 5. Refresh the directory listings from `docs/outreach/listing-copy.md` and ask
 >    Glama for a re-scan (§7).
 
@@ -176,9 +178,9 @@ curl -s -X PATCH "https://registry.modelcontextprotocol.io/v0.1/servers/co.gemin
 ## 5. Tag and GitHub Release
 
 ```bash
-git tag -a v2.0.0 -m "gemina-mcp 2.0.0: co.gemina/gemina, OAuth-first"
+git tag -a v2.0.0 -m "gemina-mcp 2.0.0: co.gemina/gemina, OAuth-first, 13 tools"
 git push origin main --tags
-gh release create v2.0.0 --title "v2.0.0: Gemina (co.gemina/gemina), OAuth 2.1" \
+gh release create v2.0.0 --title "v2.0.0: Gemina (co.gemina/gemina), OAuth 2.1, 13 tools" \
   --notes-file <(awk '/^## \[2.0.0\]/{f=1;next} /^## \[/{f=0} f' CHANGELOG.md)
 gh release view v2.0.0 --json tagName,url -q '"\(.tagName) \(.url)"'
 ```
