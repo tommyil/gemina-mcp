@@ -96,14 +96,15 @@ ADDED=$(curl -sX POST "https://api.gemina.co/api/v1/documents/${DOCUMENT_ID}/ext
   -H "Content-Type: application/json" \
   -d '{"extractionTypes": ["invoice_headers"]}')
 
-# 2. Read the result (repeat while this answers HTTP 202).
+# 2. Read the result. It prints the document's status first: repeat while that is "in_process".
 curl -s "https://api.gemina.co/api/v1/documents/results/$(echo "$ADDED" | jq -r .pollCorrelationId)" \
   -H "X-API-Key: ${GEMINA_API_KEY}" \
-  | jq '.data.extractions[]
-        | select(.meta.extractionType == "invoice_headers" and .status == "success")
-        | .values
-        | {vendorName: .vendorName.value, invoiceDate: .invoiceDate.value,
-           totalAmount: .totalAmount.value, currency: .currency.value}'
+  | jq '.status,
+        (.data.extractions[]?
+         | select(.meta.extractionType == "invoice_headers" and .status == "success")
+         | .values
+         | {vendorName: .vendorName.value, invoiceDate: .invoiceDate.value,
+            totalAmount: .totalAmount.value, currency: .currency.value})'
 ```
 
 ## Smoke-test the MCP endpoint

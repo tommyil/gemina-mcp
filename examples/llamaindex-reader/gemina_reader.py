@@ -141,16 +141,17 @@ class GeminaFileTagReader(BaseReader):
             poll_url = poll_url or f"{DOCUMENTS_ENDPOINT}/results/{response.json()['pollCorrelationId']}"
             time.sleep(POLL_SECONDS)
             response = requests.get(poll_url, headers=headers, timeout=self.timeout)
-        if response.status_code != 200:
-            warnings.warn(
-                f"{name}: invoice_headers was not extracted (HTTP {response.status_code}); "
-                "keeping the tag properties only",
-                stacklevel=2,
-            )
-            return {}
-        for extraction in (response.json().get("data") or {}).get("extractions") or []:
+        # HTTP 200 is the finished document, with all of its extractions: the tag's
+        # row is there too, and the invoice_headers row may have failed.
+        rows = (response.json().get("data") or {}).get("extractions") or [] if response.status_code == 200 else []
+        for extraction in rows:
             if extraction["meta"]["extractionType"] == "invoice_headers" and extraction["status"] == "success":
                 values = extraction.get("values") or {}
                 fields = {key: (values.get(key) or {}).get("value") for key in AMOUNT_FIELDS}
                 return {key: value for key, value in fields.items() if value is not None}
+        warnings.warn(
+            f"{name}: invoice_headers was not extracted (HTTP {response.status_code}); "
+            "keeping the tag properties only",
+            stacklevel=2,
+        )
         return {}

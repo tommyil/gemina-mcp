@@ -63,12 +63,11 @@ from llama_index.core.vector_stores import MetadataFilter, MetadataFilters
 
 filters = MetadataFilters(
     filters=[
-        MetadataFilter(key="documentType", value="invoice"),
-        MetadataFilter(key="date", value="2026-01-01", operator=">="),
+        MetadataFilter(key="documentType", value="contract"),
     ]
 )
 retriever = index.as_retriever(filters=filters)
-nodes = retriever.retrieve("office supplies")
+nodes = retriever.retrieve("the lease renewal terms")
 ```
 
 ## Supplier and amounts: `with_amounts=True`
