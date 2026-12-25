@@ -430,15 +430,19 @@ def print_same_payment(same: dict | None) -> None:
     do not match. Both ARE in the totals: whether they are one payment or two
     is for you to say, so the script names them and changes nothing.
     """
-    if not same or not same.get("count"):
+    if not same:
         return
     days = counted(same["withinDays"], "day", "days")
-    print(
-        "  Counted, and possibly one payment: "
-        + counted(same["count"], "invoice has", "invoices have")
-        + f" a receipt of the same total and currency, at most {days} apart, from a supplier that"
-        " does not match. Both documents are counted: you decide whether they are one payment or two."
-    )
+    what = f"a receipt of the same total and currency, at most {days} apart, from a supplier that does not match"
+    if same.get("count"):
+        print(
+            "  Counted, and possibly one payment: "
+            + counted(same["count"], "invoice has", "invoices have")
+            + f" {what}. Both documents are counted: you decide whether they are one payment or two."
+        )
+    else:
+        # The key is there with a count of 0 only when not every candidate was compared.
+        print(f"  Counted, and possibly one payment: no invoice was found with {what}.")
     candidates = same.get("candidates") or []
     for candidate in candidates:
         invoice_supplier = candidate.get("invoiceSupplierName") or "(no supplier printed)"
@@ -450,7 +454,7 @@ def print_same_payment(same: dict | None) -> None:
             f"receipt {candidate['receiptDocumentId']} from {receipt_supplier}, "
             f"dated {candidate['receiptIssueDate']}"
         )
-    if same["count"] > len(candidates):
+    if (same.get("count") or 0) > len(candidates):
         print(f"    - and {same['count'] - len(candidates)} more that the reply does not name")
     if same.get("moreNotChecked"):
         causes = [PAIRS_NOT_CHECKED.get(cause, cause) for cause in same.get("notCheckedBecause") or []]
