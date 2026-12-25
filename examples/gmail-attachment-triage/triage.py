@@ -64,6 +64,8 @@ SILENT_REASONS = {None, "saved", "user_declined"}
 # An extraction that is still running is polled this often, this many times.
 POLL_SECONDS = 3
 POLL_ATTEMPTS = 40
+# Where the account owner saves the list of the account's own companies.
+YOUR_COMPANIES_URL = "https://console.gemina.co/mcp?tab=connect&path=app#your-companies"
 # ``meta.leftOut`` of a spending total: what each count is, in the order it is read out.
 LEFT_OUT = (
     ("weWerePaid", "where you were paid (one of your companies is the supplier)"),
@@ -87,7 +89,8 @@ NOT_FINAL = {
     "not_done": (
         "Marking your saved documents by your companies was not completed, so these totals may "
         "count what you were paid and other companies' documents. Saving the same list once more "
-        "(Settings > Your companies in https://console.gemina.co, or your AI app) starts it again."
+        "(the Your companies list on the console's AI apps & MCP page, Connect tab: "
+        f"{YOUR_COMPANIES_URL}, or your AI app) starts it again."
     ),
     None: (
         "Gemina could not tell whether your saved documents are all marked by your companies "
@@ -371,8 +374,8 @@ def ask_own_companies(suggested: list, api_key: str, interactive: bool) -> None:
     for number, company in enumerate(suggested, start=1):
         print(f"  {number}. {company_line(company)}")
     where = (
-        "Save them under Settings > Your companies in https://console.gemina.co, "
-        "or tell your AI app which are yours."
+        "Save them in the Your companies list on the console's AI apps & MCP page "
+        f"(Connect tab: {YOUR_COMPANIES_URL}), or tell your AI app which are yours."
     )
     if not interactive:
         print(f"  Nobody is here to answer, so nothing was saved. {where}")
@@ -418,6 +421,47 @@ def ask_own_companies(suggested: list, api_key: str, interactive: bool) -> None:
     print(f"  Saved. {saved.get('totals', '')}")
     if saved.get("earlier_documents_note"):
         print(f"  {saved['earlier_documents_note']}")
+
+
+def print_same_payment(same: dict | None) -> None:
+    """Read ``meta.countedButUncertain.possiblySamePayment`` out.
+
+    An invoice and a receipt of one amount, close in date, from suppliers that
+    do not match. Both ARE in the totals: whether they are one payment or two
+    is for you to say, so the script names them and changes nothing.
+    """
+    if not same:
+        return
+    days = counted(same["withinDays"], "day", "days")
+    what = f"a receipt of the same total and currency, at most {days} apart, from a supplier that does not match"
+    if same.get("count"):
+        print(
+            "  Counted, and possibly one payment: "
+            + counted(same["count"], "invoice has", "invoices have")
+            + f" {what}. Both documents are counted: you decide whether they are one payment or two."
+        )
+    else:
+        # The key is there with a count of 0 only when not every candidate was compared.
+        print(f"  Counted, and possibly one payment: no invoice was found with {what}.")
+    candidates = same.get("candidates") or []
+    for candidate in candidates:
+        invoice_supplier = candidate.get("invoiceSupplierName") or "(no supplier printed)"
+        receipt_supplier = candidate.get("receiptSupplierName") or "(no supplier printed)"
+        print(
+            f"    - {candidate['totalAmount']:,.2f} {candidate['currency']}: "
+            f"invoice {candidate['invoiceDocumentId']} from {invoice_supplier}, "
+            f"dated {candidate['invoiceIssueDate']}; "
+            f"receipt {candidate['receiptDocumentId']} from {receipt_supplier}, "
+            f"dated {candidate['receiptIssueDate']}"
+        )
+    if (same.get("count") or 0) > len(candidates):
+        print(f"    - and {same['count'] - len(candidates)} more that the reply does not name")
+    if same.get("moreNotChecked"):
+        causes = [PAIRS_NOT_CHECKED.get(cause, cause) for cause in same.get("notCheckedBecause") or []]
+        print(
+            "    Not every invoice and receipt was compared, so there may be more"
+            + (f": {'; '.join(causes)}." if causes else ".")
+        )
 
 
 def print_spending(reply: dict, since: str) -> None:
@@ -513,6 +557,7 @@ def print_spending(reply: dict, since: str) -> None:
         print("  Counted, although not known to be spending:")
         for line in not_sure:
             print(f"    - {line}")
+    print_same_payment(uncertain.get("possiblySamePayment"))
     if meta.get("instruction"):
         print(f"  Gemina's note for whoever reports these totals: {meta['instruction']}")
 
