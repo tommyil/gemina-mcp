@@ -4,7 +4,7 @@
     "tommyil"
   ],
   "name": "Gemina",
-  "description": "Extract, search and tag any document — invoices, receipts, contracts, forms, or your own custom templates. One remote Streamable HTTP endpoint, 13 tools + 2 prompts. Sign in with OAuth 2.1 or use an API key. Data residency per account: EU, US, Israel or Asia.",
+  "description": "Extract, search and tag any document — invoices, receipts, contracts, forms, or your own custom templates. One remote Streamable HTTP endpoint. Sign in with OAuth 2.1 or use an API key. Data residency per account: EU, US, Israel or Asia.",
   "homepage": "https://www.gemina.co/product/agents",
   "repository": "https://github.com/tommyil/gemina-mcp",
   "documentation": "https://www.gemina.co/docs/mcp",
@@ -37,80 +37,102 @@
     {
       "name": "files_create_upload",
       "group": "FileTag",
-      "tier": "free",
-      "description": "Reserve a pre-signed PUT slot for a file you'll tag. Returns file_id, the upload URL, and the headers to echo on the PUT. purpose='extract' returns an extract_document recipe instead of tag_file; one slot type either way."
+      "description": "Reserve a pre-signed PUT slot for a file you hold. Returns the slot's id (pass it as file_id), the upload URL, the headers to echo on the PUT, and a ready follow-up call: tag_file by default, extract_document with purpose='extract'. One slot type; each slot is used once."
     },
     {
       "name": "tag_file",
       "group": "FileTag",
-      "tier": "free",
-      "description": "Run the FileTag pipeline on an uploaded slot: metadata, six filename patterns, and a short-lived enriched-file URL."
+      "description": "Tag an uploaded file: its descriptive properties (title, type, date, description, tags), six filename patterns, and a short-lived URL to a renamed copy with them embedded. No supplier and no amounts. Takes external_id."
     },
     {
       "name": "tag_url",
       "group": "FileTag",
-      "tier": "free",
-      "description": "Fetch a public HTTPS URL server-side and tag it. The bytes never pass through the model context."
+      "description": "Fetch a public HTTPS URL server-side and tag it. The bytes never pass through the model context. Takes external_id."
+    },
+    {
+      "name": "get_filetag_result",
+      "group": "FileTag",
+      "description": "Read a finished tag again and renew its download link. Uses no tag allowance and no credits."
     },
     {
       "name": "extract_document",
       "group": "Extraction",
-      "tier": "paid",
-      "description": "Run one or more extraction types on an uploaded slot from files_create_upload: invoice_headers, invoice_line_items, custom_template, ocr (praetorian model only), or the legacy Hebrew types (praetorian only). Recommended: velox for headers, invictus with thinking for line items."
+      "description": "Run one or more extraction types on an uploaded slot from files_create_upload: invoice_headers, invoice_line_items, custom_template, ocr (praetorian model only), or the legacy Hebrew types (praetorian only). Recommended: velox for headers, invictus with thinking for line items. Takes external_id; allow_duplicate=true processes and charges a file again."
+    },
+    {
+      "name": "extract_url",
+      "group": "Extraction",
+      "description": "The same extraction for a PDF or image at a public URL. Does not tag the file first. Takes external_id."
     },
     {
       "name": "get_extraction_result",
       "group": "Extraction",
-      "tier": "paid",
       "description": "Poll an asynchronous extraction by meta.correlationId."
+    },
+    {
+      "name": "add_document_extractions",
+      "group": "Extraction",
+      "description": "Run more extraction types on a document Gemina already stores (by document id) — no re-upload; charged like an extraction. invoice_headers gives a tagged document its supplier and amounts. wait=true returns the values, wait=false files it for later questions."
     },
     {
       "name": "list_extractions",
       "group": "Extraction",
-      "tier": "paid",
-      "description": "List past extractions, newest first, with filters and pagination."
+      "description": "List what this connection sent, newest first: one row per successful extraction or tag. Filter by external_id, end_user_id or dates."
     },
     {
       "name": "get_extraction",
       "group": "Extraction",
-      "tier": "paid",
       "description": "Fetch one extraction by id, including the full extracted data."
     },
     {
       "name": "get_document",
       "group": "Extraction",
-      "tier": "paid",
       "description": "Fetch one document by id, including all of its extractions."
-    },
-    {
-      "name": "add_document_extractions",
-      "group": "Extraction",
-      "tier": "paid",
-      "description": "Run more extraction types on a document Gemina already stores (by document id) — no re-upload; paid per extraction. wait=true returns the values, wait=false files it for later search."
     },
     {
       "name": "submit_extraction_feedback",
       "group": "Extraction",
-      "tier": "paid",
       "description": "Send back the field values you checked, corrected or confirmed: the extraction-quality feedback loop. Fields you leave out are not reviewed."
     },
     {
+      "name": "resume_tutorial_request",
+      "group": "Extraction",
+      "description": "Only for Gemina's Get started guide: recovers a guided request that was interrupted."
+    },
+    {
       "name": "query_documents",
-      "group": "Document Intelligence",
-      "tier": "paid",
-      "description": "Search your indexed documents: structured filters, semantic similarity, or hybrid (best default)."
+      "group": "Search and totals",
+      "description": "Search the account's documents that were saved for search: structured filters, semantic similarity, or hybrid (best default). One hit per document, each with its direction (we_paid, we_were_paid, not_ours, unknown). Filters include direction and buyerTaxId. Not charged; rate-limited."
     },
     {
       "name": "aggregate_documents",
-      "group": "Document Intelligence",
-      "tier": "paid",
-      "description": "Sums/averages/min/max/counts over indexed documents, grouped by vendor, currency, type, month, and more."
+      "group": "Search and totals",
+      "description": "Sums/averages/min/max/counts over the documents saved for search, grouped by vendor, buyer, currency, type, month, and more. view is spending (default) or all: spending leaves out quotes, orders and statements, credit notes and refunds (not subtracted; reported with their own sums), the receipt of an invoice the request asks for and, once the account saved its own companies, what the account was paid and other companies' documents. meta.leftOut says what was left out, meta.countedButUncertain what was counted without being known to be spending, and meta.ownCompaniesMarking whether the documents saved before the companies were saved are all marked by them yet (until it is done a total may still count what the account was paid). Per currency, never converted."
     },
     {
       "name": "index_document",
-      "group": "Document Intelligence",
-      "tier": "paid",
-      "description": "(Re)index one document into the searchable index, after corrections or to backfill."
+      "group": "Search and totals",
+      "description": "Save one document for search by hand, for a document processed while saving was off. Charged per saved extraction: ask the user first."
+    },
+    {
+      "name": "get_account_status",
+      "group": "Account",
+      "description": "Read what the account has: its plan, the credits left, the tags left this month, whether it is saving documents for search, and its own companies (own_companies; while none is saved, suggested_companies to ask the user about). Changes nothing; not charged."
+    },
+    {
+      "name": "start_trial",
+      "group": "Account",
+      "description": "Start the account's free trial (user_agreed=true). Called only after the user's clear yes. Once per account; no payment card. Not offered to ChatGPT connections."
+    },
+    {
+      "name": "set_search_saving",
+      "group": "Account",
+      "description": "Turn saving documents for search on or off for the whole account (enabled, user_answered=true). Called only after the user's clear answer. Not offered to ChatGPT connections."
+    },
+    {
+      "name": "set_own_companies",
+      "group": "Account",
+      "description": "Save which companies are the account's own (companies, user_agreed=true), by which spending totals tell what the account paid from what it was paid. Called only after the user said which companies are theirs. Changes no plan; not charged; offered to every connection."
     }
   ],
   "prompts": [
@@ -120,36 +142,48 @@
     },
     {
       "name": "explain_upload_flow",
-      "description": "files_create_upload -> PUT -> tag_file."
+      "description": "files_create_upload -> PUT -> tag_file or extract_document."
     }
   ],
   "toolGroups": {
     "FileTag": {
-      "tier": "free",
+      "billing": "Tagging uses the account's monthly tag allowance (1,500 tags/month on the free tier).",
       "tools": [
         "files_create_upload",
         "tag_file",
-        "tag_url"
+        "tag_url",
+        "get_filetag_result"
       ]
     },
     "Extraction": {
-      "tier": "paid",
+      "billing": "Charged per page. Needs the free trial or a paid plan.",
       "tools": [
         "extract_document",
+        "extract_url",
         "get_extraction_result",
+        "add_document_extractions",
         "list_extractions",
         "get_extraction",
         "get_document",
-        "add_document_extractions",
-        "submit_extraction_feedback"
+        "submit_extraction_feedback",
+        "resume_tutorial_request"
       ]
     },
-    "Document Intelligence": {
-      "tier": "paid",
+    "Search and totals": {
+      "billing": "Needs a plan that includes search. Questions are not charged; a document saved for search is charged the price per saved document.",
       "tools": [
         "query_documents",
         "aggregate_documents",
         "index_document"
+      ]
+    },
+    "Account": {
+      "billing": "get_account_status changes nothing and is not charged. start_trial and set_search_saving change the account and are called only after the user's clear answer; the account owner is emailed when a connected app or an API key makes the change. set_own_companies is not charged and changes no plan; it is called only after the user said which companies are theirs.",
+      "tools": [
+        "get_account_status",
+        "start_trial",
+        "set_search_saving",
+        "set_own_companies"
       ]
     }
   },
@@ -166,14 +200,14 @@
   "maxFileSize": "50MB",
   "rateLimits": {
     "burst": "~10 calls/second per API key",
-    "monthly": "1,500 FileTag tags on the free tier; larger allowances and the paid tool groups on paid plans"
+    "monthly": "1,500 tags in the free tier's monthly tag allowance; larger allowances, extraction, and search and totals on paid plans"
   },
   "pricing": {
     "freeTier": {
       "calls": 1500,
       "period": "month",
       "creditCardRequired": false,
-      "scope": "FileTag tools only (tag_file, tag_url)"
+      "scope": "Tagging only (tag_file, tag_url): each tag uses the monthly tag allowance"
     },
     "details": "https://www.gemina.co/pricing"
   },

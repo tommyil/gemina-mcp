@@ -19,10 +19,10 @@ https://claude.com/docs/connectors/building/review-criteria (fetched
 | Requirement | Status | Action |
 |---|---|---|
 | Privacy policy URL, HTTPS, covering collection, usage/storage, third-party sharing, retention, contact. "Missing or incomplete privacy policies result in immediate rejection." | ✓ https://www.gemina.co/privacy-policy returns 200 (verified 2026-08-26) | Confirm it covers collection/retention/contact before submitting. |
-| Every tool must have `title` and `readOnlyHint: true` (read-only) or `destructiveHint: true` (writes/deletes). The portal auto-flags missing ones and blocks. | ✗ `tools/list` on `/api/v1/mcp/public/` shows **no `title` and no `annotations` on any of the 13 tools** | Add annotations server-side (api-v2 MCP tool definitions). Suggested: read-only = `get_extraction_result`, `list_extractions`, `get_extraction`, `get_document`, `query_documents`, `aggregate_documents`; write = `files_create_upload`, `files_create_extraction_upload`, `tag_file`, `tag_url`, `extract_document`, `submit_extraction_feedback`, `index_document` (none destructive; use `destructiveHint: false`, `idempotentHint` where true). |
+| Every tool must have `title` and `readOnlyHint: true` (read-only) or `destructiveHint: true` (writes/deletes). The portal auto-flags missing ones and blocks. | ✗ `tools/list` on `/api/v1/mcp/public/` shows **no `title` and no `annotations` on any of the tools** | Add annotations server-side (api-v2 MCP tool definitions). Suggested: read-only = `get_extraction_result`, `list_extractions`, `get_extraction`, `get_document`, `query_documents`, `aggregate_documents`; write = `files_create_upload`, `files_create_extraction_upload`, `tag_file`, `tag_url`, `extract_document`, `submit_extraction_feedback`, `index_document` (none destructive; use `destructiveHint: false`, `idempotentHint` where true). |
 | OAuth 2.0 for authenticated services | ✓ on staging; ✗ prod 401 lacks `WWW-Authenticate` and discovery URLs 404 | Deploy OAuth to prod (see `docs/publish-checklist.md` step 0). |
 | Public documentation live by publish date | ✗ https://www.gemina.co/docs/mcp 404 | Website branch. |
-| Fully populated **test account** with credentials + step-by-step reviewer instructions | pending | Create `mcp-review@` user on prod with a paid-tier plan and a handful of indexed sample documents so `query_documents` / `aggregate_documents` return data. |
+| Fully populated **test account** with credentials + step-by-step reviewer instructions | pending | Create `mcp-review@` user on prod with a plan that includes search and a handful of sample documents saved for search so `query_documents` / `aggregate_documents` return data. |
 | Separate read vs write tools (no catch-all `api_request`) | ✓ | None. |
 | Tool names ≤ 64 chars | ✓ (longest: `submit_extraction_feedback`, 26) | None. |
 | Server domain matches the service, first-party API | ✓ `api.gemina.co` | None. |
@@ -37,7 +37,7 @@ https://claude.com/docs/connectors/building/review-criteria (fetched
    no "missing title/annotations" flags.
 4. **Listing**
    - Name (≤100): `Gemina`
-   - One-liner (≤200 in the portal, 2026-08-30): `Extract, search and tag any document — invoices, receipts, contracts, forms, or your own templates. 13 tools, one sign-in, free FileTag tier, data residency in the EU, US, Israel or Asia.`
+   - One-liner (≤200 in the portal, 2026-08-30): `Extract, search and tag any document — invoices, receipts, contracts, forms, or your own templates. One sign-in, a free monthly tag allowance, data residency in the EU, US, Israel or Asia.`
    - Description (≤2000): reuse `docs/outreach/mcp-so-listing.md` description.
    - Categories (1–5): Productivity, Data & Analytics, Developer Tools,
      Finance (pick whatever the portal offers closest to these).
@@ -50,10 +50,13 @@ https://claude.com/docs/connectors/building/review-criteria (fetched
    - Slug (permanent): `gemina`
 5. **Use cases**: invoice/receipt data extraction into accounting and ERP
    flows; classifying and renaming inbound document drops; searching and
-   aggregating a company's indexed invoices ("total spend with vendor X in
+   totalling a company's invoices saved for search ("total spend with vendor X in
    Q2"); RAG ingestion metadata via FileTag. Users need a Gemina account
-   (free tier covers FileTag; extraction and document intelligence need a
-   paid plan). Reads **and** writes (uploads, extractions, indexing, feedback).
+   (a free account can tag files, within its monthly tag allowance;
+   extraction needs the free trial or a paid plan, and search and totals need
+   a plan that includes search). Reads **and** writes (uploads, extractions,
+   saving for search, feedback, and — only after the user's clear answer —
+   starting the trial and turning saving documents for search on or off).
 6. **Company**: Gemina, https://www.gemina.co, contact Tomer Sasson.
 7. **Authentication**: OAuth with **Dynamic Client Registration** and
    **Client ID Metadata Documents** (both supported; no static client ID

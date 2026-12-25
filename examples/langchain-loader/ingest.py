@@ -8,11 +8,13 @@ from gemina_loader import GeminaFileTagLoader
 
 
 def main() -> int:
-    if len(sys.argv) < 2:
-        print("Usage: python ingest.py <input_dir>", file=sys.stderr)
+    args = [a for a in sys.argv[1:] if a != "--with-amounts"]
+    if not args:
+        print("Usage: python ingest.py <input_dir> [--with-amounts]", file=sys.stderr)
         return 2
 
-    loader = GeminaFileTagLoader(directory=sys.argv[1])
+    # --with-amounts also extracts invoice_headers from invoices and receipts (charged per page).
+    loader = GeminaFileTagLoader(directory=args[0], with_amounts="--with-amounts" in sys.argv)
     documents = list(loader.lazy_load())
 
     print(f"Loaded {len(documents)} document(s).\n")

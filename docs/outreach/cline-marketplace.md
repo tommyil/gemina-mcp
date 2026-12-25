@@ -3,7 +3,8 @@
 ## Comment for cline/mcp-marketplace#1646 (the open FileTag submission)
 
 Update for the reviewer: this submission has been renamed. The server is now
-**Gemina** (was "FileTag"; FileTag is its free tier).
+**Gemina** (was "FileTag"; FileTag is its tagging group, which the free tier covers
+with a monthly tag allowance).
 
 - **Repo:** https://github.com/tommyil/gemina-mcp (unchanged). README and
   `llms-install.md` are updated; Cline installs it as a remote server with
@@ -12,13 +13,18 @@ Update for the reviewer: this submission has been renamed. The server is now
   (`co.gemina/filetag` is deprecated and points at it).
 - **Auth:** OAuth 2.1 (DCR + CIMD; connect with no headers and sign in) **or**
   an `X-API-Key` header for headless use. Free tier needs no credit card.
-- **Tools:** 13 on one endpoint, `https://api.gemina.co/api/v1/mcp/`:
-  - FileTag (free): `files_create_upload`, `tag_file`, `tag_url`
-  - Extraction: `extract_document`, `get_extraction_result`, `list_extractions`,
-    `get_extraction`, `get_document`, `add_document_extractions`,
-    `submit_extraction_feedback` (slots come from the shared `files_create_upload`)
-  - Document Intelligence: `query_documents`, `aggregate_documents`,
+- **Tools:** four groups on one endpoint, `https://api.gemina.co/api/v1/mcp/`:
+  - FileTag (uses the monthly tag allowance): `files_create_upload`, `tag_file`,
+    `tag_url`, `get_filetag_result`
+  - Extraction (charged per page): `extract_document`, `extract_url`,
+    `get_extraction_result`, `add_document_extractions`, `list_extractions`,
+    `get_extraction`, `get_document`, `submit_extraction_feedback`,
+    `resume_tutorial_request` (slots come from the shared `files_create_upload`)
+  - Search and totals: `query_documents`, `aggregate_documents`,
     `index_document`
+  - Account: `get_account_status`, `start_trial`, `set_search_saving`,
+    `set_own_companies` (the last three change the account and are called only
+    after the user's clear answer)
   - plus 2 prompts: `explain_filename_patterns`, `explain_upload_flow`
 - **Credential-free review:** `https://api.gemina.co/api/v1/mcp/public/`
   serves `initialize` / `tools/list` / `prompts/list` anonymously (refuses

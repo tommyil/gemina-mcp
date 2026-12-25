@@ -68,7 +68,7 @@ def main() -> int:
         "--rate-limit",
         type=float,
         default=5.0,
-        help="Max calls per second. Default: 5 (free-tier safe).",
+        help="Max calls per second. Default: 5 (FileTag allows 10 per second per API key).",
     )
     parser.add_argument(
         "--dry-run",
@@ -123,8 +123,9 @@ def main() -> int:
 
         json_target.write_text(json.dumps(result, indent=2, ensure_ascii=False))
 
-        enriched_url = result.get("enriched_file_url")
-        suggested = result.get("suggested_filename") or path.name
+        # The reply is camelCase: suggestedFilename, enrichedFileUrl, metadata.documentType, ...
+        enriched_url = result.get("enrichedFileUrl")
+        suggested = result.get("suggestedFilename") or path.name
         if enriched_url:
             try:
                 download_enriched(enriched_url, args.output / "enriched" / suggested)

@@ -71,13 +71,13 @@ Save the file. On Windows, if Claude Desktop later logs `spawn npx ENOENT`, repl
 
 ## Step 5 — Verify the connection
 
-In a new chat, click the **hammer icon** (or paperclip, depending on version) next to the input box. You should see the Gemina tools listed — 13 in total. The three FileTag tools (free tier) are the ones this walkthrough uses:
+In a new chat, click the **hammer icon** (or paperclip, depending on version) next to the input box. You should see the Gemina tools listed. This walkthrough uses three FileTag tools, which use the account's monthly tag allowance (the free tier includes one):
 
 - `files_create_upload`
 - `tag_file`
 - `tag_url`
 
-The remaining ten are the extraction (`extract_document`, `get_extraction_result`, `list_extractions`, `get_extraction`, `get_document`, `add_document_extractions`, `submit_extraction_feedback` — slots come from the shared `files_create_upload`) and document-intelligence (`query_documents`, `aggregate_documents`, `index_document`) tools, which need a paid plan — see the [tool reference](../../README.md#tools).
+The others are the rest of FileTag (`get_filetag_result`), extraction (`extract_document`, `extract_url`, `get_extraction_result`, `add_document_extractions`, `list_extractions`, `get_extraction`, `get_document`, `submit_extraction_feedback`, `resume_tutorial_request` — slots come from the shared `files_create_upload`), which needs the free trial or a paid plan; search and totals (`query_documents`, `aggregate_documents`, `index_document`), which need a plan that includes search; and the account tools (`get_account_status`, `start_trial`, `set_search_saving`, `set_own_companies`) — see the [tool reference](../../README.md#tools).
 
 If you don't see them, see [Troubleshooting](#troubleshooting) below. On the `mcp-remote` fallback path, the first launch may take 10–30 seconds while `npx` downloads `mcp-remote`.
 
@@ -110,8 +110,8 @@ Claude will call `files_create_upload`, upload the file, call `tag_file`, and re
 **Tools appear but every call hangs.**
 - Some networks block streaming HTTP. Try from a different network, or test the endpoint directly with the curl smoke-test in [curl-quickstart](../curl-quickstart).
 
-**Out of free tier.**
-- Free tier resets monthly. Upgrade at https://www.gemina.co/pricing if you need more.
+**Out of tags.**
+- The monthly tag allowance is renewed every month; ask Claude to call `get_account_status` to see the tags left and when they are renewed. Upgrade at https://www.gemina.co/pricing if you need more.
 
 ## What's next
 
