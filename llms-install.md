@@ -16,7 +16,7 @@
 
 ## 1. Prerequisites
 
-- An MCP-compatible client that speaks **Streamable HTTP** (Claude Desktop, Cursor, Claude Code, VS Code, Cline, Codex CLI, Windsurf, OpenClaw, Hermes-Agent, Grok, Gemini CLI, n8n, Copilot Studio, Zapier, ChatGPT, MCP Inspector — or any other client supporting the spec).
+- An MCP-compatible client that speaks **Streamable HTTP** (Claude Desktop, Cursor, Claude Code, VS Code, Cline, Codex CLI, Windsurf, OpenClaw, Hermes-Agent, Grok, Gemini CLI, n8n, Copilot Studio, Zapier, ChatGPT, Muse, MCP Inspector — or any other client supporting the spec).
 - A Gemina account. Create one free (no credit card) at: https://console.gemina.co/registration/create-account
 - **Default auth is OAuth sign-in** — the client discovers the authorization server from the MCP URL and the user signs in from the app. No key to paste.
 - **Headless (CI, servers, scripts, or a client that doesn't prompt to sign in):** an API key from the console, sent as a header.
@@ -497,6 +497,32 @@ URL: https://api.gemina.co/api/v1/mcp/
 3. Transport: Streamable HTTP
 4. OAuth: No
 5. Bearer Token: <paste-your-key-here>
+```
+
+### Muse
+
+Meta's personal AI agent. You ask Muse in chat to create a Custom Connector, as Meta's help page "How Muse works with Connectors" (https://www.meta.com/help/artificial-intelligence/1687253048996149/) describes. Meta does not review Custom Connectors.
+
+**OAuth (default):**
+
+```text
+URL: https://api.gemina.co/api/v1/mcp/
+
+1. Ask Muse: "Create a Custom Connector for Gemina. Its MCP server is at https://api.gemina.co/api/v1/mcp/. It uses Streamable HTTP and OAuth sign-in."
+2. Sign in to Gemina when Muse asks you to.
+3. Ask Muse to list the Gemina tools it can use.
+4. Ask Muse to use Gemina for your first task.
+```
+
+**API key:**
+
+```text
+URL: https://api.gemina.co/api/v1/mcp/
+
+1. Ask Muse: "Create a Custom Connector for Gemina. Its MCP server is at https://api.gemina.co/api/v1/mcp/. It uses Streamable HTTP and an API key in the X-API-Key header."
+2. Give the key only when Muse asks for it for its Secure Credentials Store, never in ordinary chat.
+3. Ask Muse to list the Gemina tools it can use.
+4. Ask Muse to use Gemina for your first task.
 ```
 
 ### ChatGPT

@@ -25,6 +25,7 @@ Server contract 2.2.0 (`serverInfo.version`), built and not yet released. `serve
 - **`meta.rulesApplied`** names the view's rules the totals are by, of `direction`, `type` and `pairing`. A filter of the request stands in for the view's rule on the same thing: a `direction` filter replaces the rule on directions, and a `documentType` or `documentTypes` filter replaces the rule on types (asked for the quotes, the spending view answers with the quotes).
 - **`top_k` of `query_documents` is the most documents a search returns**, nearest first, not a promise of that many: fewer come back when fewer match.
 - **A merged supplier row cannot be reproduced by one filter**, and the description of `aggregate_documents` says so: `vendorName` finds one spelling alone, `vendorTaxId` misses the row's documents that print no tax number, and `vendorNames` with every spelling also finds another supplier's documents printed with one of those names.
+- `README.md` and `llms-install.md` have setup steps for **Muse**, Meta's personal AI agent: the user asks Muse in chat to create a Custom Connector for Gemina.
 - `README.md`, `llms-install.md`, `glama.json` and `docs/outreach/*` list `set_own_companies` and describe the spending view, what it leaves out and how the reply says so.
 
 ### Changed

@@ -608,6 +608,35 @@ URL: https://api.gemina.co/api/v1/mcp/
 </details>
 
 <details>
+<summary><b>Muse</b></summary>
+
+Meta's personal AI agent. You ask Muse in chat to create a Custom Connector, as Meta's help page [How Muse works with Connectors](https://www.meta.com/help/artificial-intelligence/1687253048996149/) describes. Meta does not review Custom Connectors.
+
+**OAuth (default):**
+
+```text
+URL: https://api.gemina.co/api/v1/mcp/
+
+1. Ask Muse: "Create a Custom Connector for Gemina. Its MCP server is at https://api.gemina.co/api/v1/mcp/. It uses Streamable HTTP and OAuth sign-in."
+2. Sign in to Gemina when Muse asks you to.
+3. Ask Muse to list the Gemina tools it can use.
+4. Ask Muse to use Gemina for your first task.
+```
+
+**API key:**
+
+```text
+URL: https://api.gemina.co/api/v1/mcp/
+
+1. Ask Muse: "Create a Custom Connector for Gemina. Its MCP server is at https://api.gemina.co/api/v1/mcp/. It uses Streamable HTTP and an API key in the X-API-Key header."
+2. Give the key only when Muse asks for it for its Secure Credentials Store, never in ordinary chat.
+3. Ask Muse to list the Gemina tools it can use.
+4. Ask Muse to use Gemina for your first task.
+```
+
+</details>
+
+<details>
 <summary><b>ChatGPT</b></summary>
 
 Add Gemina as a custom MCP app in ChatGPT on the web. Needs Developer mode and a Pro, Plus, Business, Enterprise or Edu account.

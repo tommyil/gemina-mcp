@@ -16,7 +16,7 @@ body:
     id: client
     attributes:
       label: MCP client
-      placeholder: "Claude Desktop / Cursor / VS Code / Cline / Codex / Windsurf / OpenClaw / Hermes / something else"
+      placeholder: "Claude Desktop / Cursor / VS Code / Cline / Codex / Windsurf / OpenClaw / Hermes / Muse / something else"
     validations:
       required: true
 
