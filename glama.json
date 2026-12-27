@@ -50,6 +50,11 @@
       "description": "Fetch a public HTTPS URL server-side and tag it. The bytes never pass through the model context. Takes external_id."
     },
     {
+      "name": "tag_document",
+      "group": "FileTag",
+      "description": "Tag a document Gemina already stores (by document id, from an extraction) — no re-upload. Same reply as tag_file. A document that already has a tag returns it, and nothing is used."
+    },
+    {
       "name": "get_filetag_result",
       "group": "FileTag",
       "description": "Read a finished tag again and renew its download link. Uses no tag allowance and no credits."
@@ -152,6 +157,7 @@
         "files_create_upload",
         "tag_file",
         "tag_url",
+        "tag_document",
         "get_filetag_result"
       ]
     },
@@ -207,7 +213,7 @@
       "calls": 1500,
       "period": "month",
       "creditCardRequired": false,
-      "scope": "Tagging only (tag_file, tag_url): each tag uses the monthly tag allowance"
+      "scope": "Tagging only (tag_file, tag_url, tag_document): each tag uses the monthly tag allowance"
     },
     "details": "https://www.gemina.co/pricing"
   },

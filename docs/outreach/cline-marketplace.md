@@ -15,7 +15,7 @@ with a monthly tag allowance).
   an `X-API-Key` header for headless use. Free tier needs no credit card.
 - **Tools:** four groups on one endpoint, `https://api.gemina.co/api/v1/mcp/`:
   - FileTag (uses the monthly tag allowance): `files_create_upload`, `tag_file`,
-    `tag_url`, `get_filetag_result`
+    `tag_url`, `tag_document`, `get_filetag_result`
   - Extraction (charged per page): `extract_document`, `extract_url`,
     `get_extraction_result`, `add_document_extractions`, `list_extractions`,
     `get_extraction`, `get_document`, `submit_extraction_feedback`,

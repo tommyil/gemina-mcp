@@ -2,9 +2,23 @@
 
 All notable changes to this repository — and to the Gemina MCP server's public contract — will be documented here. We follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for the server's response shape.
 
-## [2.2.0] - Unreleased
+## [2.3.0] - 2026-12-27
 
-Server contract 2.2.0 (`serverInfo.version`), built and not yet released. `server.json` is bumped to match; publish it to the registry only when the API release is live (see `docs/publish-checklist.md`).
+Server contract 2.3.0 (`serverInfo.version`), live.
+
+### Added
+- **`tag_document(document_id)`**: tags a document Gemina already stores, with no second upload, and returns what `tag_file` returns. It uses the monthly tag allowance once; a document that already has a tag returns it, and nothing is used.
+- **`this_document` on finished extraction replies** (`extract_document`, `extract_url`, `get_extraction_result`, `add_document_extractions`): the `document_id` the file is stored under and a `note` with what to call for more from it.
+- **The refusal of a file already sent under an `external_id` names the stored document** (`document_id`) and, where there is one to make, the call in `next_tool_call` (`tag_document` or `add_document_extractions`).
+- **A sixth rule in the server's instructions**: send a file once.
+
+### Changed
+- **Totals count copies of one file once** (`aggregate_documents`), also when the document prints no supplier tax number. Before, only the same supplier tax number, invoice number and date told a copy. Of the copies, the newest that has amounts is counted. Two documents that only look alike are never merged.
+- `server.json`: `version` 2.2.0 → 2.3.0.
+
+## [2.2.0] - 2026-12-25
+
+Server contract 2.2.0 (`serverInfo.version`).
 
 ### Added
 - **Three account tools.** `get_account_status()` reads what the account has — its kind and plan, the credits left, the tags left this month, whether it is saving documents for search and the price per saved document — and changes nothing. `start_trial(user_agreed)` starts the account's free trial (once per account, no payment card; when the trial includes search it also turns on saving documents for search). `set_search_saving(enabled, user_answered)` turns saving documents for search on or off for the whole account, and records a clear no so the account is not asked again. The last two change the account: an agent calls them only after the user's clear answer in the conversation, each refuses a call that does not say the user answered, and the account owner is told by email when a connected app or an API key makes the change. They are not listed for, and refuse, a connected app that signs in from ChatGPT (a server setting names the hosts); there the account owner makes these changes in the Gemina console.
@@ -147,7 +161,7 @@ The Gemina MCP server is a hosted service; only server-side changes that affect 
 - **2026-08** — Tool surface expanded from 3 to 13 tools (+ 2 prompts) on the same endpoint. Added Extraction: `files_create_extraction_upload`, `extract_document`, `get_extraction_result`, `list_extractions`, `get_extraction`, `get_document`, `submit_extraction_feedback`; Document Intelligence: `query_documents`, `aggregate_documents`, `index_document`. Prompts: `explain_filename_patterns`, `explain_upload_flow`. FileTag tools and auth unchanged.
 - **2026-05** — Public launch. Endpoint: `https://api.gemina.co/api/v1/mcp/`. Tools: `files_create_upload`, `tag_file`, `tag_url`. Auth: `X-API-Key` or `Authorization: Bearer`. Free tier: 1,500 calls/month.
 
-[2.2.0]: https://github.com/tommyil/gemina-mcp/compare/v2.0.2...HEAD
+[2.3.0]: https://github.com/tommyil/gemina-mcp/compare/v2.0.2...HEAD
 [2.0.0]: https://github.com/tommyil/gemina-mcp/compare/v1.0.2...v2.0.0
 [1.0.2]: https://github.com/tommyil/gemina-mcp/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/tommyil/gemina-mcp/compare/v1.0.0...v1.0.1
