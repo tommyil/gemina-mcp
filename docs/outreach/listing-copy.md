@@ -10,7 +10,7 @@ Use verbatim in every directory. Source of truth for wording.
 
 Gemina is a hosted MCP server for working with documents of any kind — invoices, receipts, contracts, forms, statements, delivery notes, or any other PDF or image. Define your own custom templates to extract exactly the fields you need from any document type. One endpoint, four tool groups.
 
-• FileTag (monthly tag allowance; the free tier includes 1,500 tags/month, no credit card): turn any PDF or image into descriptive properties, six suggested filenames, and a copy with the properties embedded — no supplier, no amounts. Upload a file (files_create_upload → tag_file) or point at a public URL (tag_url).
+• FileTag (monthly tag allowance; the free tier includes 1,500 tags/month, no credit card): turn any PDF or image into descriptive properties, six suggested filenames, and a copy with the properties embedded — no supplier, no amounts. Upload a file (files_create_upload → tag_file) or point at a public URL (tag_url), or tag a document already stored (tag_document).
 
 • Extraction (charged per page): OCR for any document, custom templates for your own fields, plus ready-made invoice headers and line items (extract_document, extract_url, get_extraction_result, add_document_extractions, list_extractions, get_extraction, get_document, submit_extraction_feedback). With your own external_id, the same file is not processed or charged twice (30 days by default).
 

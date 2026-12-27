@@ -705,6 +705,7 @@ One endpoint, four tool groups, and two prompts. Anonymous discovery (`tools/lis
 | `files_create_upload` | Reserve a pre-signed PUT slot for a file you hold (the slot expires in 5 minutes). Returns the slot's id (pass it as `file_id`), the upload URL, the headers to echo on the PUT, and a ready follow-up call — `tag_file` by default, `extract_document` with `purpose='extract'`. One slot type: any slot works with either tool, once. |
 | `tag_file` | Tag an uploaded file: its descriptive properties (title, type, date, description, tags, author, document number), six filename patterns, and a short-lived URL to a renamed copy with those properties embedded. No supplier and no amounts. Takes `external_id`. |
 | `tag_url` | Fetch a public HTTPS URL server-side and tag it — the bytes never pass through the model context. Takes `external_id`. |
+| `tag_document` | Tag a document Gemina already stores (by document id, from an extraction) — no re-upload. Same reply as `tag_file`. Uses the tag allowance once: a document that already has a tag returns it, and nothing is used. |
 | `get_filetag_result` | Read a finished tag again and renew its download link. Uses no tag allowance and no credits. |
 
 **Extraction (Core-OCR, charged per page)**
@@ -788,14 +789,18 @@ Every reply to a document — from `tag_file`, `tag_url`, `get_filetag_result`, 
 
 It is the account's state at the time of the reply, not a record that the document in the reply was saved. A connection that may not change the account gets the plain statement, without `facts`, `after_yes` or `after_no`.
 
+### One file, one document: `this_document`
+
+A finished reply of `extract_document`, `extract_url`, `get_extraction_result` and `add_document_extractions` has a `this_document` object: the `document_id` the file is stored under, and a `note` with what to call for more from it. Do not send the file again: `tag_document` tags and renames it, `add_document_extractions` extracts more.
+
 ### Recurring jobs: `external_id`
 
 `external_id` on `tag_file`, `tag_url`, `extract_document` and `extract_url` is your own stable reference for a file, up to 100 characters — for mail, the message id plus the attachment name. It guards a recurring job (say, a daily sweep of invoice mail) against processing one file twice. For 30 days after a file is sent under a reference (a server setting; 30 is the default), on the same connection (one API key, or one connected app's sign-in):
 
 - **The same file, sent the same way** (tagged again, or sent for the same extraction types) returns the earlier result. It is not processed and not charged again.
-- **Anything else under that reference** — a different file, other extraction types, or a tag under a reference that was used to extract (and the reverse) — is refused with `CONFLICT_ERROR`. A document with that reference is already in Gemina: do not send it again; find it with `list_extractions` (filter `external_id`).
+- **Anything else under that reference** — a different file, other extraction types, or a tag under a reference that was used to extract (and the reverse) — is refused with `CONFLICT_ERROR`. A document with that reference is already in Gemina: do not send it again; find it with `list_extractions` (filter `external_id`). When it is the same file, the refusal has its `document_id` and, where there is one to make, the ready call in `next_tool_call` (`tag_document` or `add_document_extractions`).
 
-To extract from a file that was tagged, use `add_document_extractions` on its document id, not an extraction under the same reference. `extract_document` alone takes `allow_duplicate=true`, which processes and charges the file again. An earlier send that failed on Gemina's side does not count: the file is processed again. Without an `external_id` nothing guards and every call is processed as new — except `tag_url`, where the file name at the end of the URL is then the reference, so pass your own. [`examples/gmail-attachment-triage`](./examples/gmail-attachment-triage) shows the whole pattern.
+To extract from a file that was tagged, use `add_document_extractions` on its document id; to tag a file that was extracted, use `tag_document` on it. Neither is a new send under the same or another reference. `extract_document` alone takes `allow_duplicate=true`, which processes and charges the file again. An earlier send that failed on Gemina's side does not count: the file is processed again. Without an `external_id` nothing guards and every call is processed as new — except `tag_url`, where the file name at the end of the URL is then the reference, so pass your own. [`examples/gmail-attachment-triage`](./examples/gmail-attachment-triage) shows the whole pattern.
 
 The full reference for each group is in [`llms-install.md`](./llms-install.md#3-tools-exposed).
 
