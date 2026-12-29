@@ -92,7 +92,7 @@
     {
       "name": "create_template",
       "group": "Extraction",
-      "description": "Save a new template (user_agreed=true), only after the user saw its name and fields and agreed. Field types: string, number, boolean, date (saved as YYYY-MM-DD when the document makes the day clear, else as printed; a period is two fields) and array; tables are rows that repeat. Ready at once for custom_template extractions. Creating is not charged; each extraction with it is, per page and, on some plans, for each field past a number of them. The plan says how many templates an account can have."
+      "description": "Save a new template (user_agreed=true), only after the user saw its name and fields and agreed. Field types: string, number, boolean, date (saved as YYYY-MM-DD when the document makes the day clear, else as printed; a period is two fields) and array; tables are rows that repeat. Ready at once for custom_template extractions. Creating is not charged; each extraction with it is, per page and, on some plans, for each value read (every table cell is one) past a number of them. The plan says how many templates an account can have."
     },
     {
       "name": "update_template",
@@ -182,7 +182,7 @@
       ]
     },
     "Extraction": {
-      "billing": "Extraction is charged per page and, on some plans, for each field past a number of them. The template tools are not charged. Needs the free trial or a paid plan.",
+      "billing": "Extraction is charged per page and, on some plans, for each value read (every table cell is one) past a number of them. The template tools are not charged. Needs the free trial or a paid plan.",
       "tools": [
         "extract_document",
         "extract_url",
