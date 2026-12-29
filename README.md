@@ -738,7 +738,7 @@ One endpoint, four tool groups, and two prompts. Anonymous discovery (`tools/lis
 
 An empty answer does not prove there is no such document: it may not have been saved for search. The `search` object and `get_account_status` say whether the account is saving.
 
-<a name="spending-totals"></a>**Spending totals.** Asked “what did we spend”, an agent wants what the account paid, so `aggregate_documents` answers with the `spending` view unless it is called with `view: "all"`, which counts every document. The spending view:
+<a name="spending-totals"></a>**Spending totals.** Asked “what did we spend”, an agent wants what the account paid, so `aggregate_documents` answers with the `spending` view unless it is called with `view: "all"`, which counts every document. A total of a template's number (`structuredField`) always counts every document: add a `direction` filter for what was paid, and say how many are `unknown`. The spending view:
 
 - leaves out documents that are not a payment: quotes, purchase orders, order confirmations, delivery notes, account statements and remittance advices;
 - leaves out credit notes and refunds. They are **not subtracted**: the reply gives their own count and their sums per currency;
