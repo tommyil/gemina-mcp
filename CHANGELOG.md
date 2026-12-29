@@ -10,6 +10,7 @@ Server contract 2.4.0 (`serverInfo.version`). Built, not yet live.
 - **Four template tools.** `list_templates()` reads the account's templates. `suggest_template(document_id)` reads one stored document and proposes a name, fields and tables; it saves nothing, is not charged, and an account has 20 suggestions a day (past that: `TEMPLATE_SUGGESTIONS_USED_UP` with `retry_after_seconds`). `create_template` and `update_template` save only with `user_agreed=true`, after the user agreed to the fields. No tool deletes a template.
 - **A `date` field type in templates**, saved as `YYYY-MM-DD` whatever the document prints. A text that is no date, or that can be two dates (03/04/2026), is kept as printed.
 - **`query_documents` filters and sorts by any saved field**: `field_filters` (`eq`, `neq`, `in`, `contains`, `gt`, `gte`, `lt`, `lte`, `exists`, `missing`) and `sort_by` with `sort_order`.
+- **`aggregate_documents` totals a custom template's numbers**: a metric's `field` can be the name of a number field of a template, with a `documentType` filter. Always of view `all`, per currency, not in one call with the invoice amounts. `meta.withoutFields` says how many of the documents counted have no number in the field.
 - **Accounts that sign up to connect an AI app** start with their documents kept for the longest period the plan allows and saved for search. The first replies to a document ask the agent to say so once (`search.instruction`). Other accounts are not changed.
 
 ### Changed
