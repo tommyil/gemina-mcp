@@ -80,6 +80,26 @@
       "description": "Run more extraction types on a document Gemina already stores (by document id) — no re-upload; charged like an extraction. invoice_headers gives a tagged document its supplier and amounts. wait=true returns the values, wait=false files it for later questions."
     },
     {
+      "name": "list_templates",
+      "group": "Extraction",
+      "description": "List the account's templates: the fields and tables each one reads, whether it is ready to use, and the documentType its documents are found by in search. Changes nothing; not charged."
+    },
+    {
+      "name": "suggest_template",
+      "group": "Extraction",
+      "description": "Suggest a template from a sample: reads one document this connection sent and proposes a name, fields and tables. Nothing is saved. Not charged; an account has 20 suggestions a day."
+    },
+    {
+      "name": "create_template",
+      "group": "Extraction",
+      "description": "Save a new template (user_agreed=true), only after the user saw its name and fields and agreed. Field types: string, number, boolean, date (saved as YYYY-MM-DD) and array; tables are rows that repeat. Ready at once for custom_template extractions. Creating is not charged; each extraction with it is. The plan says how many templates an account can have."
+    },
+    {
+      "name": "update_template",
+      "group": "Extraction",
+      "description": "Change a template (user_agreed=true), only after the user agreed. Only what is passed changes (set_fields, remove_fields, set_tables, remove_tables, name, description), for documents extracted from then on. An agent cannot delete a template: that is done in the console."
+    },
+    {
       "name": "list_extractions",
       "group": "Extraction",
       "description": "List what this connection sent, newest first: one row per successful extraction or tag. Filter by external_id, end_user_id or dates."
@@ -107,7 +127,7 @@
     {
       "name": "query_documents",
       "group": "Search and totals",
-      "description": "Search the account's documents that were saved for search: structured filters, semantic similarity, or hybrid (best default). One hit per document, each with its direction (we_paid, we_were_paid, not_ours, unknown). Filters include direction and buyerTaxId. Not charged; rate-limited."
+      "description": "Search the account's documents that were saved for search: structured filters, semantic similarity, or hybrid (best default). One hit per document, each with its direction (we_paid, we_were_paid, not_ours, unknown). Filters include direction and buyerTaxId. field_filters and sort_by work on any saved field, a custom template's included. Not charged; rate-limited."
     },
     {
       "name": "aggregate_documents",
@@ -168,6 +188,10 @@
         "extract_url",
         "get_extraction_result",
         "add_document_extractions",
+        "list_templates",
+        "suggest_template",
+        "create_template",
+        "update_template",
         "list_extractions",
         "get_extraction",
         "get_document",
