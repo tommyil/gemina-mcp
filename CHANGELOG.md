@@ -175,7 +175,8 @@ The Gemina MCP server is a hosted service; only server-side changes that affect 
 - **2026-08** — Tool surface expanded from 3 to 13 tools (+ 2 prompts) on the same endpoint. Added Extraction: `files_create_extraction_upload`, `extract_document`, `get_extraction_result`, `list_extractions`, `get_extraction`, `get_document`, `submit_extraction_feedback`; Document Intelligence: `query_documents`, `aggregate_documents`, `index_document`. Prompts: `explain_filename_patterns`, `explain_upload_flow`. FileTag tools and auth unchanged.
 - **2026-05** — Public launch. Endpoint: `https://api.gemina.co/api/v1/mcp/`. Tools: `files_create_upload`, `tag_file`, `tag_url`. Auth: `X-API-Key` or `Authorization: Bearer`. Free tier: 1,500 calls/month.
 
-[2.3.0]: https://github.com/tommyil/gemina-mcp/compare/v2.0.2...HEAD
+[2.4.0]: https://github.com/tommyil/gemina-mcp/compare/9c51a7b...HEAD
+[2.3.0]: https://github.com/tommyil/gemina-mcp/compare/v2.0.2...9c51a7b
 [2.0.0]: https://github.com/tommyil/gemina-mcp/compare/v1.0.2...v2.0.0
 [1.0.2]: https://github.com/tommyil/gemina-mcp/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/tommyil/gemina-mcp/compare/v1.0.0...v1.0.1
