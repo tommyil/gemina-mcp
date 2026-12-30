@@ -2,9 +2,9 @@
 
 All notable changes to this repository — and to the Gemina MCP server's public contract — will be documented here. We follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for the server's response shape.
 
-## [2.4.0] - Unreleased
+## [2.4.0] - 2026-12-30
 
-Server contract 2.4.0 (`serverInfo.version`). Built, not yet live.
+Server contract 2.4.0 (`serverInfo.version`), live.
 
 ### Added
 - **Four template tools.** `list_templates()` reads the account's templates. `suggest_template(document_id)` reads one stored document and proposes a name, fields and tables; it saves nothing, is not charged, and an account has 20 suggestions a day (past that: `TEMPLATE_SUGGESTIONS_USED_UP` with `retry_after_seconds`). `create_template` and `update_template` save only with `user_agreed=true`, after the user agreed to the fields; `update_template` also takes the `version` the template had when it was read, and saves nothing when it was changed since. No tool deletes a template.
