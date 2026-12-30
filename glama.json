@@ -80,6 +80,26 @@
       "description": "Run more extraction types on a document Gemina already stores (by document id) — no re-upload; charged like an extraction. invoice_headers gives a tagged document its supplier and amounts. wait=true returns the values, wait=false files it for later questions."
     },
     {
+      "name": "list_templates",
+      "group": "Extraction",
+      "description": "List the account's templates: the fields and tables each one reads, whether it is ready to use, and the documentType its documents are found by in search (null for a template with a document_type field of its own; do not filter by null). A template with included true comes with Gemina and cannot be changed. Changes nothing; not charged."
+    },
+    {
+      "name": "suggest_template",
+      "group": "Extraction",
+      "description": "Suggest a template from a sample: reads one document this connection sent and proposes a name, fields and tables. Nothing is saved. Not charged; an account has 20 suggestions a day, and the plan must have room for one more template."
+    },
+    {
+      "name": "create_template",
+      "group": "Extraction",
+      "description": "Save a new template (user_agreed=true), only after the user saw its name and fields and agreed. Field types: string, number, boolean, date (saved as YYYY-MM-DD when the document makes the day clear, else as printed; a period is two fields) and array; tables are rows that repeat. Ready at once for custom_template extractions. Creating is not charged; each extraction with it is, per page and, on some plans, for each field in the result past a number of them (every table cell is one, an empty one too). The plan says how many templates an account can have."
+    },
+    {
+      "name": "update_template",
+      "group": "Extraction",
+      "description": "Change a template (user_agreed=true), only after the user agreed. Only what is passed changes (set_fields, remove_fields, set_tables, remove_tables, name, description); a field or table that is passed replaces the whole one, so send a table with all of its columns. version is the one the template had when it was read: when it was changed since, nothing is saved. It holds for documents extracted from then on. An agent cannot delete a template: that is done in the console."
+    },
+    {
       "name": "list_extractions",
       "group": "Extraction",
       "description": "List what this connection sent, newest first: one row per successful extraction or tag. Filter by external_id, end_user_id or dates."
@@ -107,12 +127,12 @@
     {
       "name": "query_documents",
       "group": "Search and totals",
-      "description": "Search the account's documents that were saved for search: structured filters, semantic similarity, or hybrid (best default). One hit per document, each with its direction (we_paid, we_were_paid, not_ours, unknown). Filters include direction and buyerTaxId. Not charged; rate-limited."
+      "description": "Search the account's documents that were saved for search: structured filters, semantic similarity, or hybrid (best default). One hit per document, each with its direction (we_paid, we_were_paid, not_ours, unknown). Filters include direction and buyerTaxId. field_filters (every mode) and sort_by (structured mode) work on any saved field, a custom template's included; meta.filterFieldsMissing names filtered fields that no saved document has. Lists and table columns work with contains, exists and missing only, and search holds their first 20 values; meta.sortFieldMissing true means that no document found has the field asked to sort by. Not charged; rate-limited."
     },
     {
       "name": "aggregate_documents",
       "group": "Search and totals",
-      "description": "Sums/averages/min/max/counts over the documents saved for search, grouped by vendor, buyer, currency, type, month, and more. view is spending (default) or all: spending leaves out quotes, orders and statements, credit notes and refunds (not subtracted; reported with their own sums), the receipt of an invoice the request asks for and, once the account saved its own companies, what the account was paid and other companies' documents. meta.leftOut says what was left out, meta.countedButUncertain what was counted without being known to be spending, and meta.ownCompaniesMarking whether the documents saved before the companies were saved are all marked by them yet (until it is done a total may still count what the account was paid). Per currency, never converted."
+      "description": "Sums/averages/min/max/counts over the documents saved for search, grouped by vendor, buyer, currency, type, month, and more. view is spending (default) or all: spending leaves out quotes, orders and statements, credit notes and refunds (not subtracted; reported with their own sums), the receipt of an invoice the request asks for and, once the account saved its own companies, what the account was paid and other companies' documents. meta.leftOut says what was left out, meta.countedButUncertain what was counted without being known to be spending, and meta.ownCompaniesMarking whether the documents saved before the companies were saved are all marked by them yet (until it is done a total may still count what the account was paid). Per currency, never converted. A number field of a custom template can be totalled too (structuredField): that total counts every document, not only spending, and is per currency when the template has a field named currency."
     },
     {
       "name": "index_document",
@@ -162,12 +182,16 @@
       ]
     },
     "Extraction": {
-      "billing": "Charged per page. Needs the free trial or a paid plan.",
+      "billing": "Extraction is charged per page and, on some plans, for each field in the result past a number of them (every table cell is one, an empty one too). The template tools are not charged. Needs the free trial or a paid plan.",
       "tools": [
         "extract_document",
         "extract_url",
         "get_extraction_result",
         "add_document_extractions",
+        "list_templates",
+        "suggest_template",
+        "create_template",
+        "update_template",
         "list_extractions",
         "get_extraction",
         "get_document",

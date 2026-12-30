@@ -19,6 +19,8 @@ with a monthly tag allowance).
   - Extraction (charged per page): `extract_document`, `extract_url`,
     `get_extraction_result`, `add_document_extractions`, `list_extractions`,
     `get_extraction`, `get_document`, `submit_extraction_feedback`,
+    `list_templates`, `suggest_template`, `create_template`,
+    `update_template` (the last two only after the user agreed),
     `resume_tutorial_request` (slots come from the shared `files_create_upload`)
   - Search and totals: `query_documents`, `aggregate_documents`,
     `index_document`
